@@ -3,21 +3,15 @@ import SwiftUI
 
 struct ThreadBeaconSettingsView: View {
     @ObservedObject var languageStore: AppLanguageStore
-    @ObservedObject var launchAtLoginStore: LaunchAtLoginStore
     let previewSound: (SoundSource) -> Void
     @ObservedObject var autoRecoveryLogStore: AutoRecoveryLogStore
     @ObservedObject var autoRecoverySettingsStore: AutoRecoverySettingsStore
     @ObservedObject var autoRecoveryCircuitBreakerStore: AutoRecoveryCircuitBreakerStore
     @ObservedObject var accessibilityPermissionStore: AccessibilityPermissionStore
-    @ObservedObject var compactionHookSettingsStore: CompactionHookSettingsStore
 
     var body: some View {
         TabView {
-            GeneralSettingsView(
-                languageStore: languageStore,
-                launchAtLoginStore: launchAtLoginStore,
-                compactionHookSettingsStore: compactionHookSettingsStore
-            )
+            GeneralSettingsView(languageStore: languageStore)
                 .tabItem {
                     Label("通用", systemImage: "gearshape")
                 }
@@ -297,7 +291,6 @@ struct AutoRecoveryDiagnosticsView: View {
 #endif
 
 private struct GeneralSettingsView: View {
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @AppStorage(DisplayPreferenceKeys.refreshIntervalSeconds)
     private var refreshIntervalSeconds = DisplaySettings.defaultRefreshIntervalSeconds
@@ -310,8 +303,6 @@ private struct GeneralSettingsView: View {
     @AppStorage(DisplayPreferenceKeys.colorBlindSafeStatusIndicators)
     private var usesColorBlindSafeStatusIndicators = DisplaySettings.defaultColorBlindSafeStatusIndicators
     @ObservedObject var languageStore: AppLanguageStore
-    @ObservedObject var launchAtLoginStore: LaunchAtLoginStore
-    @ObservedObject var compactionHookSettingsStore: CompactionHookSettingsStore
 
     var body: some View {
         Form {
@@ -370,47 +361,11 @@ private struct GeneralSettingsView: View {
                 }
             }
 
-            Section("启动") {
-                Toggle("登录时启动", isOn: launchAtLoginBinding)
-                    .disabled(launchAtLoginStore.status == .notFound)
-
-                launchAtLoginStatusDetail
-            }
-
-            CompactionHookSettingsSection(store: compactionHookSettingsStore)
-
             Text("修改后立即生效；暂停监听时仍可手动刷新。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
-        .onAppear {
-            launchAtLoginStore.refresh()
-            compactionHookSettingsStore.refresh()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active {
-                launchAtLoginStore.refresh()
-                compactionHookSettingsStore.refresh()
-            }
-        }
-        .alert("登录启动设置失败", isPresented: launchAtLoginErrorIsPresented) {
-            Button("好") {
-                launchAtLoginStore.dismissError()
-            }
-        } message: {
-            Text(AppLocalization.userFacing(
-                launchAtLoginStore.errorMessage ?? "未知错误",
-                locale: locale
-            ))
-        }
-    }
-
-    private var launchAtLoginBinding: Binding<Bool> {
-        Binding(
-            get: { launchAtLoginStore.status.isRegistered },
-            set: { launchAtLoginStore.setEnabled($0) }
-        )
     }
 
     private var languageBinding: Binding<String> {
@@ -422,45 +377,4 @@ private struct GeneralSettingsView: View {
         )
     }
 
-    @ViewBuilder
-    private var launchAtLoginStatusDetail: some View {
-        switch launchAtLoginStore.status {
-        case .notRegistered:
-            Text("关闭。开启后，macOS 会在用户登录时启动当前 App bundle。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        case .enabled:
-            Label("已由 macOS 启用", systemImage: "checkmark.circle.fill")
-                .font(.caption)
-                .foregroundStyle(.green)
-        case .requiresApproval:
-            VStack(alignment: .leading, spacing: 8) {
-                Label("需要在系统设置的“登录项”中允许", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                Button("打开登录项设置") {
-                    launchAtLoginStore.openSystemSettings()
-                }
-            }
-        case .notFound:
-            Label("当前 App bundle 无法注册为登录项", systemImage: "xmark.circle.fill")
-                .font(.caption)
-                .foregroundStyle(.red)
-        }
-
-        Text("开发版位于 dist 目录；移动、删除或重新签名 App 后，可能需要重新开启。")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-    }
-
-    private var launchAtLoginErrorIsPresented: Binding<Bool> {
-        Binding(
-            get: { launchAtLoginStore.errorMessage != nil },
-            set: { isPresented in
-                if !isPresented {
-                    launchAtLoginStore.dismissError()
-                }
-            }
-        )
-    }
 }

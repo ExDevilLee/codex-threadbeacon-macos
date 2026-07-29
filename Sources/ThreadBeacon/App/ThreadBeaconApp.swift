@@ -18,13 +18,11 @@ struct ThreadBeaconApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var appLanguageStore: AppLanguageStore
     @StateObject private var store: ThreadStatusStore
-    @StateObject private var launchAtLoginStore: LaunchAtLoginStore
     @StateObject private var updateCheckStore: UpdateCheckStore
     @StateObject private var autoRecoveryLogStore: AutoRecoveryLogStore
     @StateObject private var autoRecoverySettingsStore: AutoRecoverySettingsStore
     @StateObject private var autoRecoveryCircuitBreakerStore: AutoRecoveryCircuitBreakerStore
     @StateObject private var accessibilityPermissionStore: AccessibilityPermissionStore
-    @StateObject private var compactionHookSettingsStore: CompactionHookSettingsStore
     @AppStorage(DisplayPreferenceKeys.appTheme)
     private var appThemeRawValue = AppTheme.defaultValue.rawValue
     private let soundPlayer: SoundPlaybackService
@@ -50,14 +48,10 @@ struct ThreadBeaconApp: App {
         _autoRecoverySettingsStore = StateObject(wrappedValue: recoverySettings)
         _autoRecoveryCircuitBreakerStore = StateObject(wrappedValue: recoveryCircuitBreaker)
         _accessibilityPermissionStore = StateObject(wrappedValue: accessibilityStore)
-        _compactionHookSettingsStore = StateObject(wrappedValue: CompactionHookSettingsStore())
         let history = SoundNotificationHistory()
         let preferenceRepository = ThreadListPreferenceRepository()
         let player = SoundPlaybackService()
         soundPlayer = player
-        _launchAtLoginStore = StateObject(wrappedValue: LaunchAtLoginStore(
-            manager: SystemLaunchAtLoginManager()
-        ))
         let releaseClient = GitHubReleaseClient()
         let appVersion = AboutAppInfo(infoDictionary: Bundle.main.infoDictionary).version
         _updateCheckStore = StateObject(wrappedValue: UpdateCheckStore(
@@ -184,13 +178,11 @@ struct ThreadBeaconApp: App {
         Settings {
             ThreadBeaconSettingsView(
                 languageStore: appLanguageStore,
-                launchAtLoginStore: launchAtLoginStore,
                 previewSound: soundPlayer.preview,
                 autoRecoveryLogStore: autoRecoveryLogStore,
                 autoRecoverySettingsStore: autoRecoverySettingsStore,
                 autoRecoveryCircuitBreakerStore: autoRecoveryCircuitBreakerStore,
-                accessibilityPermissionStore: accessibilityPermissionStore,
-                compactionHookSettingsStore: compactionHookSettingsStore
+                accessibilityPermissionStore: accessibilityPermissionStore
             )
             .environment(\.locale, appLanguageStore.locale)
             .environmentObject(appLanguageStore)

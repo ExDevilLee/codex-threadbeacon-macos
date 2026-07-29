@@ -47,18 +47,12 @@ App 不提取 reasoning summary、用户消息、助手回复正文、完整请�
   GitHub、版本记录、隐私、License、支持项目或新版本下载入口时，App 才把对应公开 URL
   交给 macOS 默认浏览器；除前述 Release 元数据检查外，App 不在后台加载、重试或缓存
   这些页面，也不保存点击记录。
-- “登录时启动”通过 macOS 官方 `SMAppService.mainApp` 注册或注销当前 App bundle。开关读取
-  系统返回的注册状态，不把登录项状态复制到 App 偏好设置，也不安装独立 helper、daemon
-  或 LaunchAgent。打开登录项设置只跳转到 macOS 系统设置。
+- 当前公开 Settings 不提供“登录时启动”入口，也不会注册、注销或读取 macOS 登录项状态。
 - 当前公开 UI 不提供归档恢复入口，因此正常使用不会执行 `codex unarchive` 或修改 Codex
   归档状态。仓库保留了已验证的底层恢复 POC，待 Codex App 提供可靠恢复侧边栏并打开任务
   的公开接口后再重新评估；该 POC 不直接写入 Codex SQLite，也不调用 Codex App 私有 IPC。
-- 压缩历史统计默认只读 rollout。只有用户在 Settings 明确启用实时压缩状态时，App 才会备份并
-  结构化合并 `~/.codex/hooks.json` 中由 ThreadBeacon 管理的 `PreCompact` 和 `PostCompact`
-  处理器，同时安装本地 Hook Helper。已有 Hook 保持不变，Codex 的 Hook trust 流程不会被绕过；
-  Settings 可移除 ThreadBeacon 条目、Helper 和活动标记。Helper 不保存 Hook 输入中的会话正文、
-  摘要、Reasoning、工作目录或 transcript 路径。完整边界见
-  [`压缩状态可观测性设计`](docs/compaction-observability-design.md)。
+- 压缩历史统计只读 rollout，用于显示累计完成次数和最近完成时间；App 不读取会话正文、摘要、
+  Reasoning、工作目录或 transcript 路径。
 - 当前版本不使用通讯录、位置、相机或麦克风权限。Settings 的“自动恢复”页会读取当前 App 的
   Accessibility 授权状态；只有用户主动点击“请求授权”时才请求 macOS 辅助功能权限，也可由用户
   显式打开系统设置。Release 构建不显示手工诊断、任务 ID 和测试发送控件；这些入口只保留在本地
@@ -102,9 +96,7 @@ Codex 本地文件格式不是稳定公开 API，未来版本可能改变字段�
 日志，历史异常可能随日志轮转消失；该数据源支持白名单结构化形态中的 400/429/503 和明确
 模型容量错误；等待审批依赖当前 Desktop 内部日志中的请求开始与响应配对，不代表可以识别等待
 用户输入、所有审批类型或所有错误类型。底层归档恢复 POC 依赖本机 Codex CLI 和受支持的
-`unarchive` 子命令，但当前没有用户可触发入口。音频播放失败不会影响状态读取。登录时启动要求系统
-识别并接受当前 App bundle；开发目录中的 ad hoc 签名构建可能返回 `notFound`，此时 App
-会禁用开关，不会尝试绕过系统状态或回退到自建 LaunchAgent。当前 App 未启用 App
+`unarchive` 子命令，但当前没有用户可触发入口。音频播放失败不会影响状态读取。当前 App 未启用 App
 Sandbox；如果后续启用，需要重新评估自定义音频的安全书签或受管理副本方案。
 更新检查失败、GitHub API 限流或离线不会改变 Codex 数据源健康状态，也不会阻止任务监听；
 App 只在 About 的手动检查结果中显示通用失败信息，不保存原始网络错误或响应正文。

@@ -61,7 +61,7 @@ ThreadBeacon 启动后会自动读取本机最近的 Codex 主任务，无需填
 - 默认每 2 秒刷新，可配置为 `1 / 2 / 5 / 10 秒`，也可暂停监听或手动刷新。
 - 显示 Codex rename 后的任务名称、状态持续时间和运行任务数。
 - 识别运行中、等待审批、刚完成、已中断、服务异常与未知状态；色盲安全图标默认开启。Token 详情显示
-  累计压缩次数；实时`压缩中`需要用户在 Settings 主动安装 Codex Hook。
+  累计压缩次数。
 - “刚完成”保留时间可设置为 `1～5 分钟`，状态优先级始终高于手工置顶。
 - 窗口可钉在最前面，并记住显示器、位置和尺寸。
 
@@ -72,8 +72,6 @@ ThreadBeacon 启动后会自动读取本机最近的 Codex 主任务，无需填
 - 主列表紧凑显示累计 Token；info 详情展示输入、缓存输入、输出、Reasoning、当前 turn、
   缓存率、模型和推理强度。
 - Token 详情不读取或显示会话正文，也不聚合第二层及更深 Subagent。
-- 压缩历史、Hook 安装与隐私边界见
-  [`压缩状态可观测性设计`](docs/compaction-observability-design.md)。
 
 ### 异常监控与提示音
 
@@ -100,7 +98,7 @@ ThreadBeacon 启动后会自动读取本机最近的 Codex 主任务，无需填
 - 支持收藏、仅显示收藏、置顶、临时忽略和恢复；收藏的归档任务仍可查看并明确标记已归档。
 - 双击未归档主任务可在 Codex App 中打开对应任务，需要 Accessibility 权限并执行身份与草稿检查。
 - Settings 支持跟随系统、简体中文和 English，以及 System、Light 和 Dark 主题。
-- 可配置最大显示任务数、刷新间隔、完成状态保留时间、提示音、自动恢复和登录时启动。
+- 可配置最大显示任务数、刷新间隔、完成状态保留时间、提示音和自动恢复。
 - 底部健康入口展示 SQLite、Rename、Rollout 和 Codex 日志数据源状态。
 - App 会检查 GitHub Releases；发现新版本时显示入口，但不会自动下载或安装。
 
@@ -158,8 +156,6 @@ shasum -a 256 -c ThreadBeacon-vX.Y.Z-macos-universal.zip.sha256
 - 自动恢复总开关默认关闭；只有用户主动授权 Accessibility 并启用相应规则后，App 才会控制
   Codex App 输入框。
 - App 不直接修改 Codex SQLite。当前公开界面也不提供实验性的归档恢复入口。
-- 实时压缩状态为可选能力；只有用户主动启用时才会以结构化方式修改本机 Codex Hook 配置，
-  保留其他 Hook，并支持从 Settings 卸载还原。
 - 更新检查只请求公开 GitHub Release 元数据，不包含 Codex 数据、本机路径、设置或设备标识。
 - 本地保存的数据范围、自动恢复日志和权限说明见 [`PRIVACY.md`](PRIVACY.md)。
 
@@ -169,7 +165,7 @@ shasum -a 256 -c ThreadBeacon-vX.Y.Z-macos-universal.zip.sha256
 - 等待审批依赖 Codex Desktop 当前内部日志格式；等待用户输入仍无法可靠识别，不会从静默或会话
   正文猜测状态。
 - Codex 的 SQLite、session index、rollout 和日志格式不是稳定公开 API，Codex 升级后可能需要适配。
-- 当前技术预览版尚未公证；登录时启动依赖稳定签名的 App bundle，因此暂不承诺可用。
+- 当前技术预览版尚未公证。
 
 更多解释和处理方式见 [`故障排查`](docs/troubleshooting.md)。
 

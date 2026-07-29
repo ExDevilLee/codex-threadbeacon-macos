@@ -144,9 +144,6 @@ struct ThreadRowView: View {
         if snapshot.isArchived {
             return AppLocalization.string("已归档", locale: locale)
         }
-        if snapshot.compaction.isActive {
-            return AppLocalization.string("压缩中", locale: locale)
-        }
         return snapshot.serviceIncident?.phase == .failed
             ? AppLocalization.string("服务失败", locale: locale)
             : AppLocalization.string(snapshot.status.displayName, locale: locale)

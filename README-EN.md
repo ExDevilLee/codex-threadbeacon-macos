@@ -65,8 +65,7 @@ then Control-click `ThreadBeacon.app` in Finder's **Applications** folder and se
   options.
 - Shows the latest renamed task title, status duration, and running-task count.
 - Distinguishes running, waiting for approval, just completed, interrupted, service incident, and unknown states.
-  Color-blind-safe symbols are enabled by default. Token details show the cumulative compaction
-  count; live compacting status requires an opt-in Codex Hook installed from Settings.
+  Color-blind-safe symbols are enabled by default. Token details show the cumulative compaction count.
 - The just-completed state can remain visible for `1-5 minutes`; status priority always outranks
   manual pinning.
 - The window can stay above other apps and restores its display, position, and size.
@@ -79,8 +78,6 @@ then Control-click `ThreadBeacon.app` in Finder's **Applications** folder and se
 - The main list keeps cumulative Token usage compact; the info view adds input, cached input,
   output, reasoning, current-turn usage, cache ratio, model, and reasoning effort.
 - Token details never display conversation bodies or aggregate second-level and deeper Subagents.
-- See the Chinese [`compaction observability design`](docs/compaction-observability-design.md) for
-  history, Hook installation, and privacy boundaries.
 
 ### Incident Monitoring And Sounds
 
@@ -114,8 +111,7 @@ then Control-click `ThreadBeacon.app` in Finder's **Applications** folder and se
   and draft-safety checks.
 - Settings supports Follow System, Simplified Chinese, and English, plus System, Light, and Dark
   themes.
-- Configure visible task count, refresh interval, completion retention, sounds, auto recovery, and
-  launch at login.
+- Configure visible task count, refresh interval, completion retention, sounds, and auto recovery.
 - A compact health control reports SQLite, Rename, Rollout, and Codex-log data-source status.
 - The app checks GitHub Releases and shows an update link without downloading or installing it.
 
@@ -177,8 +173,6 @@ Homebrew instructions above. Do not disable system-wide security protections.
   Accessibility permission and enables a matching rule.
 - The app does not directly modify Codex SQLite. Experimental archive restore is not exposed in the
   public UI.
-- Live compaction state is optional. Only explicit user opt-in allows a structured update to the
-  local Codex Hook configuration; unrelated hooks are preserved and Settings can remove it.
 - Update checks request only public GitHub Release metadata and include no Codex data, local paths,
   settings, or device identifier.
 - See [`PRIVACY.md`](PRIVACY.md) for local persistence, recovery logs, and permission details.
@@ -191,8 +185,7 @@ Homebrew instructions above. Do not disable system-wide security protections.
   still not detected reliably, and the app does not infer it from silence or conversation text.
 - Codex SQLite, session index, rollout, and log formats are not stable public APIs and may require
   adaptation after Codex updates.
-- The current technical preview is not notarized. Launch at login depends on a stably signed app
-  bundle and is therefore not guaranteed.
+- The current technical preview is not notarized.
 
 See [`Troubleshooting`](docs/troubleshooting-en.md) for explanations and recovery steps.
 

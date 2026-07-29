@@ -13,12 +13,6 @@ public struct ThreadStatusLoader: Sendable {
     private let loadApprovals: @Sendable (Set<String>) throws -> [String: DesktopApproval]
     private let loadTitleOverrides: @Sendable () throws -> [String: String]
     private let loadCompactionHistory: @Sendable (URL) throws -> CompactionHistory
-    private let loadCompactionActivity: @Sendable (
-        String,
-        Date?,
-        Date?,
-        Date
-    ) throws -> CompactionActivity?
     private let observe: @Sendable (URL) throws -> RolloutObservation
     private let now: @Sendable () -> Date
     private let completedRetention: TimeInterval
@@ -35,7 +29,6 @@ public struct ThreadStatusLoader: Sendable {
         let logRepository = LogEventRepository(databaseURL: CodexPaths.logsDatabaseURL)
         let approvalRepository = DesktopApprovalLogRepository()
         let compactionHistoryRepository = CompactionHistoryRepository()
-        let compactionActivityRepository = CompactionActivityRepository()
         self.init(
             loadRecords: { limit in try repository.loadRecent(limit: limit) },
             loadIncludedRecords: { threadIDs in try repository.loadByIDs(Array(threadIDs)) },
@@ -61,14 +54,6 @@ public struct ThreadStatusLoader: Sendable {
             loadCompactionHistory: { url in
                 try compactionHistoryRepository.history(for: url)
             },
-            loadCompactionActivity: { sessionID, completionAt, interruptionAt, currentDate in
-                compactionActivityRepository.activity(
-                    for: sessionID,
-                    completionEvidenceAt: completionAt,
-                    interruptionEvidenceAt: interruptionAt,
-                    now: currentDate
-                )
-            },
             observe: { url in try parser.parse(fileURL: url) },
             now: now,
             completedRetention: completedRetention,
@@ -91,12 +76,6 @@ public struct ThreadStatusLoader: Sendable {
         loadCompactionHistory: @escaping @Sendable (URL) throws -> CompactionHistory = { _ in
             CompactionHistory()
         },
-        loadCompactionActivity: @escaping @Sendable (
-            String,
-            Date?,
-            Date?,
-            Date
-        ) throws -> CompactionActivity? = { _, _, _, _ in nil },
         observe: @escaping @Sendable (URL) throws -> RolloutObservation,
         now: @escaping @Sendable () -> Date = Date.init,
         completedRetention: TimeInterval = 60,
@@ -111,7 +90,6 @@ public struct ThreadStatusLoader: Sendable {
         self.loadApprovals = loadApprovals
         self.loadTitleOverrides = loadTitleOverrides
         self.loadCompactionHistory = loadCompactionHistory
-        self.loadCompactionActivity = loadCompactionActivity
         self.observe = observe
         self.now = now
         self.completedRetention = completedRetention
@@ -311,28 +289,12 @@ public struct ThreadStatusLoader: Sendable {
             )
             let history = (try? loadCompactionHistory(URL(fileURLWithPath: record.rolloutPath)))
                 ?? CompactionHistory()
-            let completionEvidenceAt = [observation.completionEventAt, history.lastCompletedAt]
-                .compactMap { $0 }
-                .max()
-            let activity: CompactionActivity?
-            if record.isArchived || incidentCandidate != nil {
-                activity = nil
-            } else {
-                activity = (try? loadCompactionActivity(
-                    record.id,
-                    completionEvidenceAt,
-                    observation.interruptionEventAt,
-                    currentDate
-                )) ?? nil
-            }
             let approval = activeApproval(
                 approvalsByThread[record.id],
                 observation: observation,
-                incident: incidentCandidate,
-                compactionActivity: activity
+                incident: incidentCandidate
             )
             let incident = approval == nil ? incidentCandidate : nil
-            let displayedActivity = approval == nil ? activity : nil
             let tokenUsage = tokenUsage(for: observation, fallbackTokens: record.tokensUsed)
             let subagents = (subagentRecordsByParent[record.id] ?? [])
                 .map { subagent in
@@ -352,19 +314,19 @@ public struct ThreadStatusLoader: Sendable {
                 status: record.isArchived
                     ? .idle
                     : (approval == nil
-                        ? (incident.map(displayStatus) ?? (displayedActivity == nil ? state.status : .running))
+                        ? (incident.map(displayStatus) ?? state.status)
                         : .needsAction),
                 statusChangedAt: record.isArchived
                     ? record.updatedAt
-                    : (approval?.requestedAt ?? incident?.occurredAt ?? displayedActivity?.startedAt ?? state.changedAt),
+                    : (approval?.requestedAt ?? incident?.occurredAt ?? state.changedAt),
                 updatedAt: record.updatedAt,
                 latestEventAt: observation.latestEventAt,
                 latestTaskStartedAt: record.isArchived ? nil : observation.latestTaskStartedAt,
-                completionEventAt: record.isArchived || approval != nil || incident != nil || displayedActivity != nil
+                completionEventAt: record.isArchived || approval != nil || incident != nil
                     ? nil
                     : observation.completionEventAt,
                 tokenUsage: tokenUsage,
-                compaction: CompactionSnapshot(history: history, activity: displayedActivity),
+                compaction: CompactionSnapshot(history: history),
                 subagentCount: record.subagentCount,
                 activeSubagentCount: activeSubagentCount,
                 subagents: subagents,
@@ -422,8 +384,7 @@ public struct ThreadStatusLoader: Sendable {
     private func activeApproval(
         _ approval: DesktopApproval?,
         observation: RolloutObservation,
-        incident: ServiceIncident?,
-        compactionActivity: CompactionActivity?
+        incident: ServiceIncident?
     ) -> DesktopApproval? {
         guard let approval else {
             return nil
@@ -432,8 +393,7 @@ public struct ThreadStatusLoader: Sendable {
             observation.latestTaskStartedAt,
             observation.completionEventAt,
             observation.interruptionEventAt,
-            incident?.occurredAt,
-            compactionActivity?.startedAt
+            incident?.occurredAt
         ].compactMap { $0 }
         guard !clearingDates.contains(where: { $0 > approval.requestedAt }) else {
             return nil

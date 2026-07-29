@@ -1,3 +1,4 @@
+import AppKit
 import ThreadBeaconCore
 import SwiftUI
 
@@ -281,6 +282,17 @@ struct ContentView: View {
                                 }
                             )
                             .contextMenu {
+                                Button {
+                                    copySessionID(snapshot.id)
+                                } label: {
+                                    Label(
+                                        localized("复制会话 ID"),
+                                        systemImage: "document.on.document"
+                                    )
+                                }
+
+                                Divider()
+
                                 if ArchiveRestoreAvailability.current.isEnabled,
                                    snapshot.isArchived,
                                    store.isFavorite(snapshot.id) {
@@ -488,6 +500,12 @@ struct ContentView: View {
 
     private func localized(_ source: String) -> String {
         AppLocalization.string(source, locale: locale)
+    }
+
+    private func copySessionID(_ sessionID: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(sessionID, forType: .string)
     }
 
     private func updateAvailableLabel(_ update: AvailableUpdate) -> String {

@@ -112,7 +112,7 @@
 - **已完成并通过真实样本验证（等待审批 MVP）**：增量读取当前 Codex Desktop 进程日志中的
   `show approval` 和对应 `requestApproval` response，按会话 ID、renderer 与 request ID 配对；
   未闭合请求显示橙色`等待审批 / Waiting for Approval`。审批结束、新 turn、完成、中断、更新的
-  服务异常、压缩活动或 App 重启会清除旧状态；日志不可用时失败关闭并显示数据源降级。只在内存中
+  服务异常或 App 重启会清除旧状态；日志不可用时失败关闭并显示数据源降级。只在内存中
   保留生命周期字段，不读取命令正文或审批 decision。等待用户输入仍处于真实 pending 样本观察阶段。
   详见 [`状态识别 POC`](docs/attention-and-interruption-state-poc.md)。
 - **已完成并通过真实 UI 复验（任务中断 MVP）**：Rollout 的
@@ -170,11 +170,6 @@
   更深任务树和任务树 Token 聚合继续保留为后续候选，不在稳定观察期主动开发。可行性边界见
   [`docs/subagent-count-feasibility.md`](docs/subagent-count-feasibility.md) 和
   [`docs/subagent-expansion-and-compaction-feasibility.md`](docs/subagent-expansion-and-compaction-feasibility.md)。
-- **已完成实现，等待真实压缩复验（压缩状态 MVP）**：任务状态支持`压缩中 / Compacting`，Token
-  详情显示当前会话累计完成的压缩次数。历史次数来自 rollout 结构化记录；实时状态由用户显式启用
-  `PreCompact` / `PostCompact` Hook 后写入本机活动标记。首版不显示百分比进度、不读取会话正文，
-  Settings 明确说明会备份并修改 `~/.codex/hooks.json`。真实 `/compact` 的开始、完成和异常清理 UI
-  仍需持续复验。
 - **MVP 已完成（异常记录）**：启动时的历史异常只建立基线、不发送，同一 episode 每次运行只
   处理一次；日志记录提示词快照和跳过、发送中、成功或失败结果。外部 `codex exec resume` 继续禁用。
   发送链路和独立 app-server 的跨进程限制见
@@ -326,6 +321,6 @@
 
 1. 持续使用当前版本，优先修复真实出现的状态误判、自动恢复失败、Codex 数据格式变化和 UI 问题。
 2. 收集真实用户反馈，记录问题频率、影响范围和现有替代方式；没有明确证据时不启动新功能。
-3. 继续验证已交付但依赖真实场景的能力，包括自动恢复与熔断、真实压缩、CLI 长生命周期和副屏恢复。
+3. 继续验证已交付但依赖真实场景的能力，包括自动恢复与熔断、CLI 长生命周期和副屏恢复。
 4. 获得 Developer ID Application 后，再补齐正式签名、公证和登录启动端到端验证。
 5. 定期同步 README、故障排查、隐私边界和 ROADMAP；候选功能只在反馈支持时重新排序。

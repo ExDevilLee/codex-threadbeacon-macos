@@ -7,6 +7,19 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-07-29
+
+### Added
+
+- 主任务右键菜单新增“复制会话 ID / Copy Task ID”，可将当前任务 ID 写入系统剪贴板，便于日志
+  排查和反馈问题时准确引用目标会话。
+
+### Changed
+
+- 移除试验性的实时压缩状态、Hook Bridge 和对 `~/.codex/hooks.json` 的写入配置。Token 详情仍只读
+  显示 rollout 中可验证的累计压缩次数和最近压缩时间。
+- 隐藏 Settings 中的“登录时启动”公开入口；底层实现暂时保留，待签名与发布条件具备后再重新评估。
+
 ## [0.1.11] - 2026-07-29
 
 ### Added
@@ -221,7 +234,8 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
   macOS Gatekeeper 可能要求用户在首次打开时确认来源。
 - 登录时启动已经实现，但在当前发布签名条件下不承诺可用。
 
-[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.12...HEAD
+[0.1.12]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.11...v0.1.12
 [0.1.9]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.6...v0.1.7

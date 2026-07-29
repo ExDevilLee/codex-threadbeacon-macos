@@ -16,10 +16,7 @@ enum TestRunner {
             + codexArchiveRestoreServiceTests
             + codexMessageSendServiceTests
             + codexCLIResolverTests
-            + compactionActivityRepositoryTests
             + compactionHistoryRepositoryTests
-            + compactionHookConfigurationManagerTests
-            + compactionHookEventHandlerTests
             + dataSourceHealthTests
             + displaySettingsTests
             + statusIndicatorPresentationTests
