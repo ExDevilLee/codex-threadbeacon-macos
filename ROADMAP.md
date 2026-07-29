@@ -109,16 +109,11 @@
 - **已完成（阶段三）**：每个异常 episode 只播放一次独立警告音；最终失败覆盖 rollout
   的误导性完成状态，不播放错误的完成音。详见
   [`docs/service-incident-monitoring.md`](docs/service-incident-monitoring.md)。
-- **研究（精确识别等待输入／授权）**：当前只读数据源仍不能可靠区分 `attention`、
-  等待用户输入和等待授权。后续仅在出现稳定 hooks、公开事件接口或明确用户反馈时继续评估，验证能否
-  按主任务 ID 关联 `PermissionRequest` 等明确事件；不从会话正文或超时静默状态猜测。
-- **P0 验收边界（精确识别等待输入／授权）**：接入必须由用户显式启用，保留当前零配置只读
-  模式；需要覆盖事件去重、任务结束后的陈旧状态清理、Codex 版本兼容、卸载还原和数据源健康
-  诊断。未获得稳定任务身份或事件语义时失败关闭，不把未知状态显示为需要授权。
-- **POC 阶段结论（等待输入／授权）**：当前 app-server schema 明确定义
-  `waitingOnApproval`、`waitingOnUserInput` 和携带任务 ID 的请求事件，但 Codex Desktop 仍使用
-  私有 stdio 实例，独立 app-server 无法订阅其运行时。Rollout 中 `request_user_input` 未配对
-  output 是等待输入候选，但尚无真实 pending 样本；等待授权没有独立持久化证据，继续失败关闭。
+- **已完成并通过真实样本验证（等待审批 MVP）**：增量读取当前 Codex Desktop 进程日志中的
+  `show approval` 和对应 `requestApproval` response，按会话 ID、renderer 与 request ID 配对；
+  未闭合请求显示橙色`等待审批 / Waiting for Approval`。审批结束、新 turn、完成、中断、更新的
+  服务异常、压缩活动或 App 重启会清除旧状态；日志不可用时失败关闭并显示数据源降级。只在内存中
+  保留生命周期字段，不读取命令正文或审批 decision。等待用户输入仍处于真实 pending 样本观察阶段。
   详见 [`状态识别 POC`](docs/attention-and-interruption-state-poc.md)。
 - **已完成并通过真实 UI 复验（任务中断 MVP）**：Rollout 的
   `turn_aborted(reason=interrupted)` 会将主任务或 Subagent 显示为灰色`已中断 / Interrupted`；

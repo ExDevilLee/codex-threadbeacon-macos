@@ -45,7 +45,7 @@ ThreadBeacon 当前主任务状态使用不同颜色的圆点，同时在下一�
 | 状态 | 标准模式 | 色盲安全模式 SF Symbol | 文字 |
 | --- | --- | --- | --- |
 | 错误 | 红色圆点 | `xmark.octagon.fill` | 错误／服务失败 |
-| 需要操作 | 橙色圆点 | `exclamationmark.square.fill` | 需要操作 |
+| 等待审批 | 橙色圆点 | `exclamationmark.square.fill` | 等待审批 |
 | 服务异常 | 黄色圆点 | `exclamationmark.triangle.fill` | 服务异常 |
 | 运行中 | 蓝色圆点和外圈 | `play.circle.fill` | 运行中 |
 | 刚完成 | 绿色圆点 | `checkmark.circle.fill` | 刚完成 |

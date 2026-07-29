@@ -2,19 +2,19 @@
 
 ## 结论
 
-验证日期：2026-07-22。当前环境为 macOS、Codex CLI `0.144.1` 和 Codex Desktop 私有
-`app-server --listen stdio://` 进程。
+首次验证日期：2026-07-22；等待审批真实样本补验日期：2026-07-29。当前环境为 macOS、Codex
+Desktop 私有 `app-server --listen stdio://` 进程和本机滚动日志。
 
 阶段结论分为三类：
 
 | 目标状态 | 当前结论 | 正式接入建议 |
 | --- | --- | --- |
 | 等待用户输入 | rollout 存在 `request_user_input` 调用与 output 配对，但缺少真实 pending 样本 | 保留只读探针，取得真实样本后再决定 |
-| 等待授权 | 协议有精确 active flag 和 request，但独立进程无法订阅 Desktop 运行时 | 暂不接入，不用超时或工具执行状态猜测 |
+| 等待审批 | Desktop 日志存在带会话 ID 的审批开始，以及可按 request ID 配对的响应 | MVP 已接入，显示`等待审批 / Waiting for Approval` |
 | Turn 已中断 | rollout 明确写入 `turn_aborted`，reason 为 `interrupted` | MVP 已实现，只显示“已中断”，等待真实 UI 复验 |
 
-因此，`needsAction` 仍不能作为完整的正式状态上线；“已中断”已作为独立状态落地，不改变等待输入
-与等待授权继续失败关闭的结论。
+因此，`needsAction` 已用于明确的 Desktop 等待审批状态；等待用户输入仍失败关闭。“已中断”继续
+作为独立状态，不与等待审批合并。
 
 ## 验证范围与隐私边界
 
@@ -24,6 +24,7 @@
 - 运行现有独立 app-server 只读探针；
 - 聚合最近 45 天 rollout 的事件类型、结构键和配对数量；
 - 聚合 SQLite schema、日志 target、已知方法名称和记录数量；
+- 只匹配 Desktop 日志中的审批开始和响应生命周期行；
 - 不输出任务标题、任务 ID、cwd、问题内容、工具参数、消息正文或日志正文。
 
 没有调用 `thread/resume`、`turn/start`、`turn/interrupt`、审批响应或任何 Codex 写接口。
@@ -95,7 +96,7 @@
 仓库新增 [`AttentionStateProbe`](../Tools/AttentionStateProbe/README.md) 观察该候选信号。正式接入
 前必须用真实 pending 样本验证开始、保持、回答后清除、STOP 后清除和 App 重启五个场景。
 
-## 等待授权不可从 Rollout 推导
+## 等待审批不能只从 Rollout 推导
 
 rollout 没有独立 approval request 事件。把“exec / file change 调用已经出现但 output 尚未出现”
 解释为等待授权会产生严重误报，因为同一结构也可能表示：
@@ -105,8 +106,35 @@ rollout 没有独立 approval request 事件。把“exec / file change 调用�
 - App 刚写入调用，output 尚未来得及落盘；
 - turn 已异常停止但尾部事件尚不完整。
 
-因此等待授权继续失败关闭。除非获得 Desktop 共享只读订阅、稳定 hook，或另一个同时提供任务 ID、
-请求开始与请求结束的明确数据源，否则不把它显示成 `needsAction`。
+因此 rollout 仍不直接产生等待审批状态；它只作为新 turn、完成和中断的防御性清除边界。
+
+## Desktop 日志真实样本
+
+2026-07-29 的真实会话在同一 Codex Desktop 进程中连续出现 7 次命令审批。每次审批开始均记录：
+
+```text
+[desktop-notifications] show approval
+conversationId=<thread-id> kind=commandExecution requestId=<n>
+```
+
+前 6 次随后出现同 renderer、同 request ID 的明确响应：
+
+```text
+Sending server response
+id=<n> method=item/commandExecution/requestApproval response={"decision":"accept"}
+```
+
+第 7 次在用户保留审批弹窗期间只有开始事件，没有响应；生产 `ThreadStatusLoader` 由此得到唯一一个
+`.needsAction`，真实探针输出 `status.needsAction=1`。这提供了 rollout 所缺少的精确开始／结束边界。
+
+正式实现采用以下约束：
+
+1. 只选择最近活动的 Codex Desktop 进程，App 重启后不继承旧进程的未闭合审批；
+2. 每两秒刷新时增量读取当前进程最多 8 个 `t0` 日志文件，不反复全量解析历史日志；
+3. 仅保留时间、会话 ID、renderer ID、request ID 和审批类型，不保留命令、decision 或日志正文；
+4. 同进程、同 renderer、同 request ID 的 response 清除等待审批；
+5. 新 `task_started`、`task_complete`、`turn_aborted`、更新的服务异常或压缩活动作为防御性清除边界；
+6. 日志不可用或格式不匹配时失败关闭，回退既有状态并在数据源健康中标记降级。
 
 ## 用户 STOP 与 `turn_aborted`
 
@@ -142,8 +170,8 @@ rollout 没有独立 approval request 事件。把“exec / file change 调用�
 
 ## POC 停止条件与落地状态
 
-本轮已达到停止条件：没有可跨实例读取的授权等待证据，不继续尝试附加 Desktop 私有 stdio、接管
-线程或扫描正文。
+本轮已达到新的停止条件：Desktop 日志提供了可跨进程只读的审批生命周期证据，不再尝试附加
+Desktop 私有 stdio、接管线程或扫描正文。
 
 后续按三条独立路径推进：
 
@@ -153,4 +181,6 @@ rollout 没有独立 approval request 事件。把“exec / file change 调用�
    [`interrupted-task-status-design.md`](interrupted-task-status-design.md)。
 2. **继续观察**：使用只读探针捕获一个真实 `request_user_input` pending 样本，验证回答、STOP 和
    重启后的清除行为，再决定是否接入 `needsAction`。
-3. **保持阻塞**：等待授权继续等待 Codex 提供共享只读 runtime 事件、稳定 hook 或等价公开接口。
+3. **已实现并通过真实样本验证**：Desktop 审批开始／响应按当前进程、renderer 和 request ID
+   配对，未闭合审批显示`等待审批 / Waiting for Approval`；审批结束、新 turn、完成、中断、更新的
+   服务异常、压缩活动或 App 重启会清除旧状态。该数据源属于 Codex 内部日志格式，升级后需要复验。

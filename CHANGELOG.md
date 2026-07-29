@@ -7,6 +7,25 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-07-29
+
+### Added
+
+- 新增 Codex Desktop `等待审批 / Waiting for Approval` 状态：只读匹配当前 Desktop 进程日志中
+  带会话 ID 的审批开始事件，并用同 renderer、同 request ID 的响应精确清除。等待审批使用橙色
+  状态和独立色盲安全图标，优先覆盖更早的服务异常；新 turn、完成、中断、更新的服务异常、压缩
+  活动或 Codex App 重启会防御性清除陈旧状态。
+
+### Fixed
+
+- 兼容当前 Codex 将 HTTP 客户端完成事件写入 `codex_http_client::client` target 的日志格式，继续
+  支持旧版 `codex_http_client::default_client`，避免 400、429、502、503 等服务异常在升级后漏报。
+
+### Documentation
+
+- 更新中英文 README、故障排查、隐私说明和状态设计文档，明确等待审批依赖当前 Codex Desktop
+  内部日志格式、Codex CLI 不提供该状态，以及审批命令正文和 decision 不会被读取或持久化。
+
 ## [0.1.10] - 2026-07-23
 
 ### Added

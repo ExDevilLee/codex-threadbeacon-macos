@@ -16,10 +16,15 @@ ThreadBeacon 只在本机读取以下 Codex 数据：
   `codex_core::responses_retry` 和 `codex_core::session::turn` 四个 target，并只提取
   turn ID、HTTP 400/429/503、重试次数、明确的模型容量错误类别和最终失败时间。两个
   `codex_http_client` target 分别兼容旧版和新版 Codex 的相同结构化完成事件。
+- `~/Library/Logs/com.openai.codex` 中当前 Codex Desktop 进程的 `t0` 日志。App 增量读取最多
+  8 个当前进程日志文件，只匹配明确的 `show approval` 和对应 `requestApproval` response；仅在
+  内存中保留时间、会话 ID、renderer ID、审批 request ID 和审批类型，用于显示并清除
+  `等待审批`状态。Codex 进程变化时立即清空旧配对状态。
 
 App 明确不读取 `codex_http_client::transport`，因为该 target 可能包含完整请求上下文。
-App 不提取 reasoning summary、用户消息、助手回复正文、完整请求、供应商 URL 或
-request ID，也不读取第二层及更深子任务。原始白名单日志行只在当前刷新过程内用于解析，
+App 不提取 reasoning summary、用户消息、助手回复正文、完整请求、供应商 URL、审批命令正文
+或审批 decision。审批 request ID 只用于进程内事件配对，不进入任务快照、界面或持久化；App
+也不读取第二层及更深子任务。原始白名单日志行只在当前刷新过程内用于解析，
 不会进入任务快照、界面、偏好设置或事件历史。
 
 ## 数据处理
@@ -93,10 +98,10 @@ request ID，也不读取第二层及更深子任务。原始白名单日志行�
 
 Codex 本地文件格式不是稳定公开 API，未来版本可能改变字段或路径。读取失败时 App 会
 通过数据源健康入口标记部分降级或不可用，并使用既有安全回退；不会尝试修复或改写源数据。
-`logs_2.sqlite` 是滚动
+`logs_2.sqlite` 和 Codex Desktop 日志都是滚动
 日志，历史异常可能随日志轮转消失；该数据源支持白名单结构化形态中的 400/429/503 和明确
-模型容量错误，
-不代表可以识别授权等待或所有错误类型。底层归档恢复 POC 依赖本机 Codex CLI 和受支持的
+模型容量错误；等待审批依赖当前 Desktop 内部日志中的请求开始与响应配对，不代表可以识别等待
+用户输入、所有审批类型或所有错误类型。底层归档恢复 POC 依赖本机 Codex CLI 和受支持的
 `unarchive` 子命令，但当前没有用户可触发入口。音频播放失败不会影响状态读取。登录时启动要求系统
 识别并接受当前 App bundle；开发目录中的 ad hoc 签名构建可能返回 `notFound`，此时 App
 会禁用开关，不会尝试绕过系统状态或回退到自建 LaunchAgent。当前 App 未启用 App

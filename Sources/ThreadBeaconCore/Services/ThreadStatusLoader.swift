@@ -10,6 +10,7 @@ public struct ThreadStatusLoader: Sendable {
         Date
     ) throws -> [String: [SubagentActivityCandidate]]
     private let loadIncidents: @Sendable (Set<String>) throws -> [String: ServiceIncident]
+    private let loadApprovals: @Sendable (Set<String>) throws -> [String: DesktopApproval]
     private let loadTitleOverrides: @Sendable () throws -> [String: String]
     private let loadCompactionHistory: @Sendable (URL) throws -> CompactionHistory
     private let loadCompactionActivity: @Sendable (
@@ -32,6 +33,7 @@ public struct ThreadStatusLoader: Sendable {
     ) {
         let titleRepository = SessionIndexTitleRepository(indexURL: CodexPaths.sessionIndexURL)
         let logRepository = LogEventRepository(databaseURL: CodexPaths.logsDatabaseURL)
+        let approvalRepository = DesktopApprovalLogRepository()
         let compactionHistoryRepository = CompactionHistoryRepository()
         let compactionActivityRepository = CompactionActivityRepository()
         self.init(
@@ -51,6 +53,9 @@ public struct ThreadStatusLoader: Sendable {
             },
             loadIncidents: { threadIDs in
                 try logRepository.loadLatestIncidents(threadIDs: threadIDs)
+            },
+            loadApprovals: { threadIDs in
+                try approvalRepository.loadPendingApprovals(threadIDs: threadIDs)
             },
             loadTitleOverrides: { try titleRepository.loadLatestTitles() },
             loadCompactionHistory: { url in
@@ -81,6 +86,7 @@ public struct ThreadStatusLoader: Sendable {
             Date
         ) throws -> [String: [SubagentActivityCandidate]] = { _, _ in [:] },
         loadIncidents: @escaping @Sendable (Set<String>) throws -> [String: ServiceIncident] = { _ in [:] },
+        loadApprovals: @escaping @Sendable (Set<String>) throws -> [String: DesktopApproval] = { _ in [:] },
         loadTitleOverrides: @escaping @Sendable () throws -> [String: String] = { [:] },
         loadCompactionHistory: @escaping @Sendable (URL) throws -> CompactionHistory = { _ in
             CompactionHistory()
@@ -102,6 +108,7 @@ public struct ThreadStatusLoader: Sendable {
         self.loadSubagentRecords = loadSubagentRecords
         self.loadActiveSubagentCandidates = loadActiveSubagentCandidates
         self.loadIncidents = loadIncidents
+        self.loadApprovals = loadApprovals
         self.loadTitleOverrides = loadTitleOverrides
         self.loadCompactionHistory = loadCompactionHistory
         self.loadCompactionActivity = loadCompactionActivity
@@ -214,18 +221,47 @@ public struct ThreadStatusLoader: Sendable {
         }
 
         let incidentsByThread: [String: ServiceIncident]
-        let serviceLogsHealth: DataSourceHealthStatus
+        let incidentLogsUnavailable: Bool
         if activeThreadIDs.isEmpty {
             incidentsByThread = [:]
-            serviceLogsHealth = .notUsed
+            incidentLogsUnavailable = false
         } else {
             do {
                 incidentsByThread = try loadIncidents(activeThreadIDs)
-                serviceLogsHealth = .healthy
+                incidentLogsUnavailable = false
             } catch {
                 incidentsByThread = [:]
-                serviceLogsHealth = .degraded("服务异常日志不可用，服务错误状态可能缺失")
+                incidentLogsUnavailable = true
             }
+        }
+
+        let approvalsByThread: [String: DesktopApproval]
+        let approvalLogsUnavailable: Bool
+        if activeThreadIDs.isEmpty {
+            approvalsByThread = [:]
+            approvalLogsUnavailable = false
+        } else {
+            do {
+                approvalsByThread = try loadApprovals(activeThreadIDs)
+                approvalLogsUnavailable = false
+            } catch {
+                approvalsByThread = [:]
+                approvalLogsUnavailable = true
+            }
+        }
+
+        let serviceLogsHealth: DataSourceHealthStatus
+        switch (activeThreadIDs.isEmpty, incidentLogsUnavailable, approvalLogsUnavailable) {
+        case (true, _, _):
+            serviceLogsHealth = .notUsed
+        case (_, false, false):
+            serviceLogsHealth = .healthy
+        case (_, true, false):
+            serviceLogsHealth = .degraded("服务异常日志不可用，服务错误状态可能缺失")
+        case (_, false, true):
+            serviceLogsHealth = .degraded("审批日志不可用，等待审批状态可能缺失")
+        case (_, true, true):
+            serviceLogsHealth = .degraded("Codex 日志不可用，服务错误和等待审批状态可能缺失")
         }
 
         var rolloutSuccessCount = 0
@@ -269,7 +305,7 @@ public struct ThreadStatusLoader: Sendable {
                 currentDate: currentDate,
                 completedRetention: effectiveCompletedRetention
             )
-            let incident = activeIncident(
+            let incidentCandidate = activeIncident(
                 incidentsByThread[record.id],
                 observation: observation
             )
@@ -279,7 +315,7 @@ public struct ThreadStatusLoader: Sendable {
                 .compactMap { $0 }
                 .max()
             let activity: CompactionActivity?
-            if record.isArchived || incident != nil {
+            if record.isArchived || incidentCandidate != nil {
                 activity = nil
             } else {
                 activity = (try? loadCompactionActivity(
@@ -289,6 +325,14 @@ public struct ThreadStatusLoader: Sendable {
                     currentDate
                 )) ?? nil
             }
+            let approval = activeApproval(
+                approvalsByThread[record.id],
+                observation: observation,
+                incident: incidentCandidate,
+                compactionActivity: activity
+            )
+            let incident = approval == nil ? incidentCandidate : nil
+            let displayedActivity = approval == nil ? activity : nil
             let tokenUsage = tokenUsage(for: observation, fallbackTokens: record.tokensUsed)
             let subagents = (subagentRecordsByParent[record.id] ?? [])
                 .map { subagent in
@@ -307,18 +351,20 @@ public struct ThreadStatusLoader: Sendable {
                 title: titleOverrides[record.id] ?? record.title,
                 status: record.isArchived
                     ? .idle
-                    : (incident.map(displayStatus) ?? (activity == nil ? state.status : .running)),
+                    : (approval == nil
+                        ? (incident.map(displayStatus) ?? (displayedActivity == nil ? state.status : .running))
+                        : .needsAction),
                 statusChangedAt: record.isArchived
                     ? record.updatedAt
-                    : (incident?.occurredAt ?? activity?.startedAt ?? state.changedAt),
+                    : (approval?.requestedAt ?? incident?.occurredAt ?? displayedActivity?.startedAt ?? state.changedAt),
                 updatedAt: record.updatedAt,
                 latestEventAt: observation.latestEventAt,
                 latestTaskStartedAt: record.isArchived ? nil : observation.latestTaskStartedAt,
-                completionEventAt: record.isArchived || incident != nil || activity != nil
+                completionEventAt: record.isArchived || approval != nil || incident != nil || displayedActivity != nil
                     ? nil
                     : observation.completionEventAt,
                 tokenUsage: tokenUsage,
-                compaction: CompactionSnapshot(history: history, activity: activity),
+                compaction: CompactionSnapshot(history: history, activity: displayedActivity),
                 subagentCount: record.subagentCount,
                 activeSubagentCount: activeSubagentCount,
                 subagents: subagents,
@@ -371,6 +417,28 @@ public struct ThreadStatusLoader: Sendable {
             return nil
         }
         return incident
+    }
+
+    private func activeApproval(
+        _ approval: DesktopApproval?,
+        observation: RolloutObservation,
+        incident: ServiceIncident?,
+        compactionActivity: CompactionActivity?
+    ) -> DesktopApproval? {
+        guard let approval else {
+            return nil
+        }
+        let clearingDates = [
+            observation.latestTaskStartedAt,
+            observation.completionEventAt,
+            observation.interruptionEventAt,
+            incident?.occurredAt,
+            compactionActivity?.startedAt
+        ].compactMap { $0 }
+        guard !clearingDates.contains(where: { $0 > approval.requestedAt }) else {
+            return nil
+        }
+        return approval
     }
 
     private func displayStatus(for incident: ServiceIncident) -> ThreadDisplayStatus {

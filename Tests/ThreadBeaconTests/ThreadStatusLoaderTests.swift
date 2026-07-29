@@ -865,6 +865,201 @@ let threadStatusLoaderTests = [
         try expect(archivedSnapshot?.compaction.activity == nil, "archived task should hide live compaction")
         try expect(archivedSnapshot?.compaction.history.completionCount == 1, "archived task keeps history")
     },
+    TestCase(name: "loader exposes a current desktop approval as needs action") {
+        let now = Date(timeIntervalSince1970: 10_900)
+        let requestedAt = now.addingTimeInterval(-10)
+        let loader = ThreadStatusLoader(
+            loadRecords: { _ in
+                [ThreadRecord(
+                    id: "thread-a",
+                    title: "Waiting",
+                    rolloutPath: "/tmp/waiting-approval",
+                    updatedAt: now
+                )]
+            },
+            loadApprovals: { _ in
+                ["thread-a": DesktopApproval(
+                    threadID: "thread-a",
+                    requestID: "7",
+                    kind: "commandExecution",
+                    requestedAt: requestedAt
+                )]
+            },
+            observe: { _ in
+                RolloutObservation(
+                    status: .running,
+                    statusChangedAt: now.addingTimeInterval(-60),
+                    latestEventAt: now.addingTimeInterval(-10),
+                    latestTaskStartedAt: now.addingTimeInterval(-60)
+                )
+            },
+            now: { now }
+        )
+
+        let snapshot = try await loader.load(limit: 8).first
+
+        try expect(snapshot?.status == .needsAction, "current approval should override running")
+        try expect(snapshot?.statusChangedAt == requestedAt, "approval start should drive status duration")
+    },
+    TestCase(name: "loader clears a stale approval after a newer task starts") {
+        let now = Date(timeIntervalSince1970: 10_950)
+        let loader = ThreadStatusLoader(
+            loadRecords: { _ in
+                [ThreadRecord(
+                    id: "thread-a",
+                    title: "Running again",
+                    rolloutPath: "/tmp/new-turn-after-approval",
+                    updatedAt: now
+                )]
+            },
+            loadApprovals: { _ in
+                ["thread-a": DesktopApproval(
+                    threadID: "thread-a",
+                    requestID: "7",
+                    kind: "commandExecution",
+                    requestedAt: now.addingTimeInterval(-30)
+                )]
+            },
+            observe: { _ in
+                RolloutObservation(
+                    status: .running,
+                    statusChangedAt: now.addingTimeInterval(-10),
+                    latestEventAt: now.addingTimeInterval(-5),
+                    latestTaskStartedAt: now.addingTimeInterval(-10)
+                )
+            },
+            now: { now }
+        )
+
+        let snapshot = try await loader.load(limit: 8).first
+
+        try expect(snapshot?.status == .running, "new task start should clear stale approval evidence")
+    },
+    TestCase(name: "loader clears a stale approval after task completion") {
+        let now = Date(timeIntervalSince1970: 10_975)
+        let completedAt = now.addingTimeInterval(-5)
+        let loader = ThreadStatusLoader(
+            loadRecords: { _ in
+                [ThreadRecord(
+                    id: "thread-a",
+                    title: "Completed",
+                    rolloutPath: "/tmp/completed-after-approval",
+                    updatedAt: now
+                )]
+            },
+            loadApprovals: { _ in
+                ["thread-a": DesktopApproval(
+                    threadID: "thread-a",
+                    requestID: "7",
+                    kind: "commandExecution",
+                    requestedAt: now.addingTimeInterval(-20)
+                )]
+            },
+            observe: { _ in
+                RolloutObservation(
+                    status: .justCompleted,
+                    statusChangedAt: completedAt,
+                    latestEventAt: completedAt,
+                    completionEventAt: completedAt,
+                    latestTaskStartedAt: now.addingTimeInterval(-60)
+                )
+            },
+            now: { now }
+        )
+
+        let snapshot = try await loader.load(limit: 8).first
+
+        try expect(snapshot?.status == .justCompleted, "completion should clear stale approval evidence")
+    },
+    TestCase(name: "loader lets a newer approval override an older service incident") {
+        let now = Date(timeIntervalSince1970: 10_985)
+        let requestedAt = now.addingTimeInterval(-5)
+        let loader = ThreadStatusLoader(
+            loadRecords: { _ in
+                [ThreadRecord(
+                    id: "thread-a",
+                    title: "Waiting after retry failure",
+                    rolloutPath: "/tmp/approval-after-failure",
+                    updatedAt: now
+                )]
+            },
+            loadIncidents: { _ in
+                ["thread-a": ServiceIncident(
+                    episodeID: "failed",
+                    phase: .failed,
+                    httpStatusCode: 503,
+                    retryAttempt: 5,
+                    retryLimit: 5,
+                    occurredAt: now.addingTimeInterval(-20)
+                )]
+            },
+            loadApprovals: { _ in
+                ["thread-a": DesktopApproval(
+                    threadID: "thread-a",
+                    requestID: "12",
+                    kind: "commandExecution",
+                    requestedAt: requestedAt
+                )]
+            },
+            observe: { _ in
+                RolloutObservation(
+                    status: .running,
+                    statusChangedAt: now.addingTimeInterval(-60),
+                    latestEventAt: requestedAt,
+                    latestTaskStartedAt: now.addingTimeInterval(-60)
+                )
+            },
+            now: { now }
+        )
+
+        let snapshot = try await loader.load(limit: 8).first
+
+        try expect(snapshot?.status == .needsAction, "newer approval should override an older service incident")
+        try expect(snapshot?.statusChangedAt == requestedAt, "newer approval should drive status duration")
+    },
+    TestCase(name: "loader lets a newer service incident override stale approval") {
+        let now = Date(timeIntervalSince1970: 10_990)
+        let incident = ServiceIncident(
+            episodeID: "failed",
+            phase: .failed,
+            httpStatusCode: 503,
+            retryAttempt: 5,
+            retryLimit: 5,
+            occurredAt: now.addingTimeInterval(-5)
+        )
+        let loader = ThreadStatusLoader(
+            loadRecords: { _ in
+                [ThreadRecord(
+                    id: "thread-a",
+                    title: "Failed",
+                    rolloutPath: "/tmp/failed-after-approval",
+                    updatedAt: now
+                )]
+            },
+            loadIncidents: { _ in ["thread-a": incident] },
+            loadApprovals: { _ in
+                ["thread-a": DesktopApproval(
+                    threadID: "thread-a",
+                    requestID: "7",
+                    kind: "commandExecution",
+                    requestedAt: now.addingTimeInterval(-20)
+                )]
+            },
+            observe: { _ in
+                RolloutObservation(
+                    status: .running,
+                    statusChangedAt: now.addingTimeInterval(-60),
+                    latestEventAt: now.addingTimeInterval(-5),
+                    latestTaskStartedAt: now.addingTimeInterval(-60)
+                )
+            },
+            now: { now }
+        )
+
+        let snapshot = try await loader.load(limit: 8).first
+
+        try expect(snapshot?.status == .error, "newer service failure should override stale approval")
+    },
     TestCase(name: "loader reports optional data source degradation without dropping tasks") {
         let now = Date(timeIntervalSince1970: 11_000)
         let loader = ThreadStatusLoader(

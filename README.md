@@ -60,7 +60,7 @@ ThreadBeacon 启动后会自动读取本机最近的 Codex 主任务，无需填
 
 - 默认每 2 秒刷新，可配置为 `1 / 2 / 5 / 10 秒`，也可暂停监听或手动刷新。
 - 显示 Codex rename 后的任务名称、状态持续时间和运行任务数。
-- 识别运行中、刚完成、已中断、服务异常与未知状态；色盲安全图标默认开启。Token 详情显示
+- 识别运行中、等待审批、刚完成、已中断、服务异常与未知状态；色盲安全图标默认开启。Token 详情显示
   累计压缩次数；实时`压缩中`需要用户在 Settings 主动安装 Codex Hook。
 - “刚完成”保留时间可设置为 `1～5 分钟`，状态优先级始终高于手工置顶。
 - 窗口可钉在最前面，并记住显示器、位置和尺寸。
@@ -101,7 +101,7 @@ ThreadBeacon 启动后会自动读取本机最近的 Codex 主任务，无需填
 - 双击未归档主任务可在 Codex App 中打开对应任务，需要 Accessibility 权限并执行身份与草稿检查。
 - Settings 支持跟随系统、简体中文和 English，以及 System、Light 和 Dark 主题。
 - 可配置最大显示任务数、刷新间隔、完成状态保留时间、提示音、自动恢复和登录时启动。
-- 底部健康入口展示 SQLite、Rename、Rollout 和服务日志数据源状态。
+- 底部健康入口展示 SQLite、Rename、Rollout 和 Codex 日志数据源状态。
 - App 会检查 GitHub Releases；发现新版本时显示入口，但不会自动下载或安装。
 
 ## 下载与安装
@@ -149,10 +149,12 @@ shasum -a 256 -c ThreadBeacon-vX.Y.Z-macos-universal.zip.sha256
 
 ## 数据与隐私
 
-- App 只在本机读取 `~/.codex` 中的任务 SQLite、rename 索引、rollout 尾部和三个白名单日志
-  target，用于生成状态、Token、模型和异常信息。
-- App 不读取 reasoning summary、会话正文、完整请求、供应商 URL 或 request ID，不上传 Codex
-  数据，也不启动网络服务。
+- App 只在本机读取 `~/.codex` 中的任务 SQLite、rename 索引、rollout 尾部和四个白名单日志
+  target，以及当前 Codex Desktop 进程日志中的审批生命周期行，用于生成状态、Token、模型、
+  异常和等待审批信息。
+- App 不读取 reasoning summary、会话正文、完整请求、供应商 URL 或审批命令正文。审批 request ID
+  只在进程内用于配对开始与结束事件，不进入界面或本地持久化。App 不上传 Codex 数据，也不启动
+  网络服务。
 - 自动恢复总开关默认关闭；只有用户主动授权 Accessibility 并启用相应规则后，App 才会控制
   Codex App 输入框。
 - App 不直接修改 Codex SQLite。当前公开界面也不提供实验性的归档恢复入口。
@@ -164,7 +166,8 @@ shasum -a 256 -c ThreadBeacon-vX.Y.Z-macos-universal.zip.sha256
 ## 已知限制
 
 - 长时间没有新 rollout 事件的未闭合任务可能暂时显示为`未知`，即使工具调用仍在执行。
-- 当前无法通过只读数据源可靠区分等待授权和等待用户输入，不会从静默或会话正文猜测状态。
+- 等待审批依赖 Codex Desktop 当前内部日志格式；等待用户输入仍无法可靠识别，不会从静默或会话
+  正文猜测状态。
 - Codex 的 SQLite、session index、rollout 和日志格式不是稳定公开 API，Codex 升级后可能需要适配。
 - 当前技术预览版尚未公证；登录时启动依赖稳定签名的 App bundle，因此暂不承诺可用。
 

@@ -64,7 +64,7 @@ then Control-click `ThreadBeacon.app` in Finder's **Applications** folder and se
 - Refreshes every 2 seconds by default, with `1 / 2 / 5 / 10 seconds`, pause, and manual refresh
   options.
 - Shows the latest renamed task title, status duration, and running-task count.
-- Distinguishes running, just completed, interrupted, service incident, and unknown states.
+- Distinguishes running, waiting for approval, just completed, interrupted, service incident, and unknown states.
   Color-blind-safe symbols are enabled by default. Token details show the cumulative compaction
   count; live compacting status requires an opt-in Codex Hook installed from Settings.
 - The just-completed state can remain visible for `1-5 minutes`; status priority always outranks
@@ -116,7 +116,7 @@ then Control-click `ThreadBeacon.app` in Finder's **Applications** folder and se
   themes.
 - Configure visible task count, refresh interval, completion retention, sounds, auto recovery, and
   launch at login.
-- A compact health control reports SQLite, Rename, Rollout, and service-log data-source status.
+- A compact health control reports SQLite, Rename, Rollout, and Codex-log data-source status.
 - The app checks GitHub Releases and shows an update link without downloading or installing it.
 
 ## Download And Install
@@ -166,10 +166,13 @@ Homebrew instructions above. Do not disable system-wide security protections.
 
 ## Data And Privacy
 
-- The app reads only local task SQLite, rename index, rollout tails, and three allowlisted log
-  targets under `~/.codex` to derive states, Tokens, model details, and incidents.
+- The app reads local task SQLite, rename index, rollout tails, four allowlisted log targets under
+  `~/.codex`, and approval-lifecycle lines from the current Codex Desktop process log to derive
+  states, Tokens, model details, incidents, and approval waiting.
 - It does not read reasoning summaries, conversation bodies, full requests, provider URLs, or
-  request IDs. It does not upload Codex data or start a network service.
+  approval command bodies. Approval request IDs are kept only in memory to pair start and end
+  events; they are never shown or persisted. The app does not upload Codex data or start a network
+  service.
 - Auto recovery is off by default. The app controls the Codex input field only after the user grants
   Accessibility permission and enables a matching rule.
 - The app does not directly modify Codex SQLite. Experimental archive restore is not exposed in the
@@ -184,8 +187,8 @@ Homebrew instructions above. Do not disable system-wide security protections.
 
 - An unresolved task with no recent rollout events may temporarily appear as unknown even while a
   quiet tool call is still running.
-- Read-only sources cannot reliably distinguish approval waiting from user-input waiting. The app
-  does not infer these states from silence or conversation text.
+- Approval waiting depends on Codex Desktop's current internal log format. User-input waiting is
+  still not detected reliably, and the app does not infer it from silence or conversation text.
 - Codex SQLite, session index, rollout, and log formats are not stable public APIs and may require
   adaptation after Codex updates.
 - The current technical preview is not notarized. Launch at login depends on a stably signed app

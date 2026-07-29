@@ -157,7 +157,7 @@ extension ThreadDisplayStatus {
     var displayName: String {
         switch self {
         case .error: "错误"
-        case .needsAction: "需要操作"
+        case .needsAction: "等待审批"
         case .warning: "服务异常"
         case .interrupted: "已中断"
         case .running: "运行中"

@@ -15,4 +15,9 @@ public enum CodexPaths {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent(".codex/logs_2.sqlite")
     }
+
+    public static var desktopLogsDirectoryURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Logs/com.openai.codex", isDirectory: true)
+    }
 }

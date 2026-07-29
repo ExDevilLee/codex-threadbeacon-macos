@@ -98,7 +98,7 @@ struct DataSourceHealthPopoverView: View {
                 supplementalText: rolloutCounts
             )
             DataSourceHealthRow(
-                title: "服务日志",
+                title: "Codex 日志",
                 status: report.serviceLogs
             )
         }

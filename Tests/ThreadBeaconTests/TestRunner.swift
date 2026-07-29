@@ -27,6 +27,8 @@ enum TestRunner {
             + monitoringModeTests
             + threadListPolicyTests
             + threadListPreferenceRepositoryTests
+            + desktopApprovalLogParserTests
+            + desktopApprovalLogRepositoryTests
             + logEventParserTests
             + logEventRepositoryTests
             + launchAtLoginTests
