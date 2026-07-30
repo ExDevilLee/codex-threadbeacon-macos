@@ -216,6 +216,42 @@ let logEventParserTests = [
         try expect(incident?.kind == .badRequest, "400 should retain its incident kind")
         try expect(incident?.httpStatusCode == 400, "400 should retain its HTTP status")
     },
+    TestCase(name: "log parser ignores nonfatal model list authentication failures") {
+        let records = [
+            logRecord(
+                second: 550,
+                target: "codex_http_client::client",
+                body: "turn{turn.id=turn-model-list}: run_pre_sampling_compact:list_models{refresh_strategy=online_if_uncached}:endpoint_session.execute_with{http.method=GET api.path=\"models\"}: Request completed status=401 Unauthorized"
+            )
+        ]
+
+        let incidents = LogEventParser().latestIncidents(from: records)
+
+        try expect(
+            incidents["thread-a"] == nil,
+            "a failed model list refresh must not turn an otherwise healthy task into a warning"
+        )
+    },
+    TestCase(name: "log parser retains authentication failures confirmed by turn error") {
+        let records = [
+            logRecord(
+                second: 560,
+                target: "codex_http_client::client",
+                body: "turn{turn.id=turn-auth}: run_sampling: Request completed status=401 Unauthorized"
+            ),
+            logRecord(
+                second: 561,
+                target: "codex_core::session::turn",
+                body: "turn{turn.id=turn-auth}: Turn error: unexpected status 401 Unauthorized"
+            )
+        ]
+
+        let incident = LogEventParser().latestIncidents(from: records)["thread-a"]
+
+        try expect(incident?.phase == .failed, "turn error should preserve a real authentication failure")
+        try expect(incident?.kind == .httpStatus(401), "401 should remain visible when it ends the turn")
+        try expect(incident?.httpStatusCode == 401, "real authentication failure should retain its status")
+    },
     TestCase(name: "log parser recognizes other terminal HTTP failures") {
         let records = [
             logRecord(

@@ -26,7 +26,7 @@ public struct LogEventParser: Sendable {
 
             switch record.target {
             case "codex_http_client::default_client", "codex_http_client::client":
-                if let status = statusCode(in: record.body) {
+                if !isModelListRefresh(in: record.body), let status = statusCode(in: record.body) {
                     if status == 200 {
                         episode.latestSuccessAt = max(episode.latestSuccessAt, record.occurredAt)
                     } else if let kind = incidentKind(for: status) {
@@ -102,6 +102,13 @@ public struct LogEventParser: Sendable {
         case 400...599: .httpStatus(statusCode)
         default: nil
         }
+    }
+
+    /// Model discovery runs before sampling and can fail independently of the turn itself.
+    /// It includes the current turn's tracing context, so filtering on `thread.id` alone would
+    /// incorrectly surface its HTTP status as a task service incident.
+    private func isModelListRefresh(in body: String) -> Bool {
+        body.contains("list_models{") && body.contains("api.path=\"models\"")
     }
 
     private func retryProgress(in body: String) -> (attempt: Int, limit: Int)? {
