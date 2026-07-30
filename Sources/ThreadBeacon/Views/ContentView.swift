@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ContentView: View {
     @ObservedObject var store: ThreadStatusStore
+    @ObservedObject var codexUsageStore: CodexUsageStore
     @ObservedObject var updateCheckStore: UpdateCheckStore
     @ObservedObject var accessibilityPermissionStore: AccessibilityPermissionStore
     @Environment(\.locale) private var locale
@@ -55,6 +56,17 @@ struct ContentView: View {
                 return
             }
             await updateCheckStore.checkAutomatically()
+        }
+        .task {
+            await codexUsageStore.refresh()
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(60))
+                } catch {
+                    return
+                }
+                await codexUsageStore.refresh()
+            }
         }
         .onChange(of: maximumTaskCount) { _, newValue in
             let settings = DisplaySettings(
@@ -199,7 +211,10 @@ struct ContentView: View {
             .accessibilityLabel(localized(monitoringMode == .active ? "暂停监听" : "恢复监听"))
 
             Button {
-                Task { await store.refresh(notificationPolicy: .baseline) }
+                Task {
+                    await store.refresh(notificationPolicy: .baseline)
+                    await codexUsageStore.refresh()
+                }
             } label: {
                 Image(systemName: "arrow.clockwise")
                     .frame(width: 18, height: 18)
@@ -381,33 +396,25 @@ struct ContentView: View {
                     .help(AppLocalization.userFacing(errorMessage, locale: locale))
             } else if monitoringMode == .paused {
                 Image(systemName: "pause.circle.fill")
-                if let refreshedAt = store.lastRefreshedAt {
-                    Text(AppLocalization.formatted(
-                        "监听已暂停 · 上次更新 %@",
-                        locale: locale,
-                        refreshedAt.formatted(
-                            Date.FormatStyle(date: .omitted, time: .standard).locale(locale)
-                        )
-                    ))
-                } else {
-                    Text("监听已暂停 · 尚未更新")
-                }
+                    .help(footerStatusDescription)
+                    .accessibilityLabel(footerStatusDescription)
             } else if let refreshedAt = store.lastRefreshedAt {
                 Image(systemName: store.isRefreshing ? "arrow.triangle.2.circlepath" : "checkmark.circle")
-                Text(AppLocalization.formatted(
-                    "更新于 %@",
-                    locale: locale,
-                    refreshedAt.formatted(
-                        Date.FormatStyle(date: .omitted, time: .standard).locale(locale)
-                    )
-                ))
+                    .help(footerStatusDescription(for: refreshedAt))
+                    .accessibilityLabel(footerStatusDescription(for: refreshedAt))
             } else {
                 ProgressView()
                     .controlSize(.mini)
-                Text("正在读取任务")
+                    .help(localized("正在读取任务"))
+                    .accessibilityLabel(localized("正在读取任务"))
             }
 
-            Spacer()
+            Text("｜")
+                .foregroundStyle(.tertiary)
+
+            usageLabel
+
+            Spacer(minLength: 4)
 
             if let update = updateCheckStore.availableUpdate {
                 Link(destination: update.releaseURL) {
@@ -433,6 +440,65 @@ struct ContentView: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 14)
         .frame(height: 32)
+    }
+
+    @ViewBuilder
+    private var usageLabel: some View {
+        if let usage = codexUsageStore.snapshot {
+            let window = usage.windowDurationMinutes.map(usageWindowLabel) ?? localized("用量")
+            let reset = usage.resetsAt.map(usageResetLabel) ?? localized("--")
+            Text(AppLocalization.formatted(
+                "剩余用量：%lld%%/%@/%@",
+                locale: locale,
+                usage.remainingPercent,
+                window,
+                reset
+            ))
+            .lineLimit(1)
+            .help(localized("实验性账户用量数据，每 60 秒更新一次"))
+        } else {
+            Text(localized("用量不可用"))
+                .help(localized("无法读取当前 Codex 账户用量"))
+        }
+    }
+
+    private func usageWindowLabel(_ minutes: Int) -> String {
+        if minutes > 0, minutes % (7 * 24 * 60) == 0 {
+            return localized("周")
+        }
+        if minutes > 0, minutes % (24 * 60) == 0 {
+            return AppLocalization.formatted("%lld 天", locale: locale, minutes / (24 * 60))
+        }
+        return AppLocalization.formatted("%lld 分钟", locale: locale, minutes)
+    }
+
+    private func usageResetLabel(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateFormat = "MM-dd HH:mm"
+        return formatter.string(from: date)
+    }
+
+    private var footerStatusDescription: String {
+        if monitoringMode == .paused {
+            if let refreshedAt = store.lastRefreshedAt {
+                return AppLocalization.formatted(
+                    "监听已暂停 · 上次更新 %@",
+                    locale: locale,
+                    refreshedAt.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(locale))
+                )
+            }
+            return localized("监听已暂停 · 尚未更新")
+        }
+        return localized("正在读取任务")
+    }
+
+    private func footerStatusDescription(for refreshedAt: Date) -> String {
+        AppLocalization.formatted(
+            "更新于 %@",
+            locale: locale,
+            refreshedAt.formatted(Date.FormatStyle(date: .omitted, time: .standard).locale(locale))
+        )
     }
 
     private var archiveRestoreConfirmationIsPresented: Binding<Bool> {

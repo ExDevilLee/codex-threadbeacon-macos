@@ -18,6 +18,7 @@ struct ThreadBeaconApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var appLanguageStore: AppLanguageStore
     @StateObject private var store: ThreadStatusStore
+    @StateObject private var codexUsageStore: CodexUsageStore
     @StateObject private var updateCheckStore: UpdateCheckStore
     @StateObject private var autoRecoveryLogStore: AutoRecoveryLogStore
     @StateObject private var autoRecoverySettingsStore: AutoRecoverySettingsStore
@@ -144,12 +145,14 @@ struct ThreadBeaconApp: App {
                 preferenceRepository.save(preferences)
             }
         ))
+        _codexUsageStore = StateObject(wrappedValue: CodexUsageStore())
     }
 
     var body: some Scene {
         WindowGroup("ThreadBeacon") {
             ContentView(
                 store: store,
+                codexUsageStore: codexUsageStore,
                 updateCheckStore: updateCheckStore,
                 accessibilityPermissionStore: accessibilityPermissionStore
             )

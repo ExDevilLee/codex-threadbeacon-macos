@@ -7,6 +7,18 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-07-30
+
+### Added
+
+- 底栏新增实验性的 Codex 账户用量快照：通过本地只读 app-server 每 60 秒读取一次，并在手动刷新
+  任务时同步更新；显示剩余百分比、用量窗口与重置时间，不读取或展示认证 token。
+
+### Changed
+
+- 底栏将详细任务更新时间收纳为状态图标的悬浮提示和辅助功能标签，主视图改为紧凑的
+  `｜剩余用量：97%/周/MM-dd HH:mm` 形式，避免窄窗口内容重叠。
+
 ## [0.1.12] - 2026-07-29
 
 ### Added
@@ -234,7 +246,8 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
   macOS Gatekeeper 可能要求用户在首次打开时确认来源。
 - 登录时启动已经实现，但在当前发布签名条件下不承诺可用。
 
-[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.12...HEAD
+[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.13...HEAD
+[0.1.13]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.11...v0.1.12
 [0.1.9]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.7...v0.1.8

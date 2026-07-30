@@ -16,6 +16,11 @@
 HTTP 429/503 的自动重试和最终失败，现已作为独立数据源实现；它仍不能识别授权等待。详见
 [`service-incident-monitoring.md`](service-incident-monitoring.md)。
 
+这项结论不适用于账户级用量快照。2026-07-30 的新增 POC 已证明：独立 app-server 可以
+通过只读的 `account/rateLimits/read` 获得当前 ChatGPT 账户的 Codex 用量桶。因此，
+ThreadBeacon 可以把该数据作为**独立的低频底栏信息**，但不能把它误当作 Desktop 任务的
+实时状态事件源。
+
 本次验证达到预先设定的停止条件后，没有调用 `thread/resume`、`turn/start`、审批响应
 或其他可能改变任务运行时的接口，也没有将错误文本扫描作为替代方案。
 
@@ -114,6 +119,69 @@ thread/read(includeTurns=false)
 也没有启动或 bootstrap 受管 daemon。即使创建新的 daemon socket，当前 Desktop 仍在
 使用自己的 stdio app-server；除非 Codex Desktop 官方支持切换到同一受管实例，否则它
 不能证明现有任务事件会共享。
+
+## 账户用量只读 POC
+
+验证日期：2026-07-30
+
+### 问题与结论
+
+问题：使用 ChatGPT Plus 登录 Codex Desktop 后，ThreadBeacon 能否不依赖界面自动化、
+不读取认证 token，在底栏显示“剩余用量”和重置时间？
+
+结论：**可以作为实验性、只读、低频数据源实现。** 当前安装的 Codex CLI app-server
+schema 定义了 `account/rateLimits/read` 请求及 `account/rateLimits/updated` 通知；独立进程
+完成 JSON-RPC `initialize` 后，以 `params: null` 请求快照，成功返回当前账户的用量数据。
+
+这条路径不需要连接 Desktop 的私有 stdio app-server，也不读取 `~/.codex/auth.json` 中的
+token。ThreadBeacon 只负责启动自己的本地 `codex app-server --stdio` 子进程，通过其受控
+stdin/stdout 获取结构化响应。
+
+### 本机实测结果
+
+为保护账户隐私，以下仅记录实现所需字段，不记录认证材料、账户标识或完整原始响应：
+
+| 字段 | 2026-07-30 实测 | 用途 |
+| --- | --- | --- |
+| `planType` | `plus` | 可选地显示套餐；不作为权限判断 |
+| `limitId` | `codex` | 锁定 Codex 用量桶 |
+| `primary.usedPercent` | `1` | 底栏显示剩余 `99%`，即 `100 - usedPercent` |
+| `primary.windowDurationMins` | `10080` | 格式化为“周” |
+| `primary.resetsAt` | 2026-08-06 10:57:41 CST | 格式化为下一次重置时间 |
+| `credits` | 无可用余额 | 可选的详情字段；不在紧凑底栏默认显示 |
+
+用户截图只证明 Desktop 当前能显示该类用量信息；上表的 JSON-RPC 实测才证明
+ThreadBeacon 可以通过独立的只读协议取得同类账户快照。读取时账户仍处于 `plus` 套餐，
+截图的 `100%` 与实测的 `99%` 不同是两次读取时点不同，不应用截图覆盖实时结果。
+
+### 建议的最小产品形态
+
+在主窗口底栏中央（任务状态图标与数据源健康图标之间）显示：
+
+```text
+状态图标 ｜剩余用量：99%/周/08-06 10:57
+```
+
+- 启动时读取一次；随后每 60 秒刷新，并提供一次与现有刷新按钮合并的手动刷新。任务详细更新时间
+  收纳到状态图标的悬浮提示和辅助功能标签中。
+- 成功时显示“剩余百分比、窗口、重置时间”；失败、未登录、字段缺失或协议不兼容时显示
+  `用量不可用`，不显示旧值为当前值。
+- 底栏只用于快速判断；信用余额、多个 `limitId` 桶和可兑换 reset credit 若后续需要，放入
+  详情 popover，不挤占小屏主信号。
+
+### 实现边界与风险
+
+- app-server 命令在 CLI 中明确标为 experimental；schema 和字段可能随 Codex 升级改变。
+- `account/rateLimits/updated` 是独立 app-server 连接上的稀疏更新，当前没有证据证明它能
+  广播 Desktop 实例的实时变化；正式实现应以定时 `read` 快照为准，不能只订阅通知。
+- 当前返回已支持 `rateLimitsByLimitId`，不能假设永远只有一个桶；优先选择 `codex`，未知桶
+  只在详情中呈现。
+- 不调用 `account/rateLimitResetCredit/consume`，不触发购买、自动充值、升级或任何账户写操作。
+- OpenAI 官方说明 Plus/Pro 的 Codex 用量、可用 credits 和可见字段会随套餐与账户而变；
+  因此 UI 只能展示实际响应，不把固定额度写死。
+
+官方产品边界可参见 [Using Codex with your ChatGPT plan](https://help.openai.com/en/articles/11369540-using-codex-with-your-chatgpt-plan)
+及 [Codex rate card](https://help.openai.com/en/articles/20001106-codex-rate-card)。
 
 ## 对产品设计的影响
 
