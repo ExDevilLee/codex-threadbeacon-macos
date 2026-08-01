@@ -45,6 +45,25 @@ public struct CodexCLIResolver: Sendable {
         throw CodexCLIResolutionError.cliNotFound
     }
 
+    /// Builds the environment for a child process that executes a resolved Codex CLI.
+    ///
+    /// NVM installs `codex` beside `node`, but macOS GUI apps do not inherit the
+    /// shell's NVM PATH. Prepending the resolved executable's directory lets its
+    /// `#!/usr/bin/env node` launcher find that sibling runtime.
+    public static func launchEnvironment(
+        for executable: URL,
+        base: [String: String] = ProcessInfo.processInfo.environment
+    ) -> [String: String] {
+        var environment = base
+        let executableDirectory = executable.deletingLastPathComponent().standardizedFileURL.path
+        let existingPaths = (base["PATH"] ?? "")
+            .split(separator: ":", omittingEmptySubsequences: true)
+            .map(String.init)
+            .filter { $0 != executableDirectory }
+        environment["PATH"] = ([executableDirectory] + existingPaths).joined(separator: ":")
+        return environment
+    }
+
     private func pathCandidates() -> [URL] {
         (environment["PATH"] ?? "")
             .split(separator: ":", omittingEmptySubsequences: true)

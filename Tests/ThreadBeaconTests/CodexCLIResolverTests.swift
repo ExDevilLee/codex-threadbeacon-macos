@@ -57,6 +57,33 @@ let codexCLIResolverTests = [
             "the newest installed NVM Node version should win"
         )
     },
+    TestCase(name: "Codex CLI launch environment makes a resolved NVM Node runtime reachable") {
+        let executable = URL(fileURLWithPath: "/Users/test/.nvm/versions/node/v22.22.0/bin/codex")
+
+        let environment = CodexCLIResolver.launchEnvironment(
+            for: executable,
+            base: ["PATH": "/usr/bin:/bin", "LANG": "en_US.UTF-8"]
+        )
+
+        try expect(
+            environment["PATH"] == "/Users/test/.nvm/versions/node/v22.22.0/bin:/usr/bin:/bin",
+            "the resolved CLI directory should precede GUI-style PATH entries"
+        )
+        try expect(environment["LANG"] == "en_US.UTF-8", "unrelated environment values should be retained")
+    },
+    TestCase(name: "Codex CLI launch environment avoids duplicating the resolved directory") {
+        let executable = URL(fileURLWithPath: "/opt/homebrew/bin/codex")
+
+        let environment = CodexCLIResolver.launchEnvironment(
+            for: executable,
+            base: ["PATH": "/usr/bin:/opt/homebrew/bin:/bin:/opt/homebrew/bin"]
+        )
+
+        try expect(
+            environment["PATH"] == "/opt/homebrew/bin:/usr/bin:/bin",
+            "the executable directory should appear once at the front of PATH"
+        )
+    },
     TestCase(name: "Codex CLI resolver reports missing executable") {
         let resolver = CodexCLIResolver(
             environment: [:],

@@ -46,6 +46,7 @@ public struct CodexUsageService: Sendable {
         let output = Pipe()
         process.executableURL = executable
         process.arguments = ["app-server", "--stdio"]
+        process.environment = CodexCLIResolver.launchEnvironment(for: executable)
         process.standardInput = input
         process.standardOutput = output
         process.standardError = Pipe()
