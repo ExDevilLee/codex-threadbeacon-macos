@@ -4,11 +4,15 @@ public struct CodexUsageSnapshot: Equatable, Sendable {
     public let remainingPercent: Int
     public let windowDurationMinutes: Int?
     public let resetsAt: Date?
+    /// rateLimits 里可能携带的账号 / 套餐标识（防御性捕获；确切字段名待 Step-0 probe 确认）。
+    /// 用于 `CodexAccountResolver` 判断当前读到的是 PLUS 还是中转站账号。
+    public let accountLabel: String?
 
-    public init(usedPercent: Int, windowDurationMinutes: Int?, resetsAt: Date?) {
+    public init(usedPercent: Int, windowDurationMinutes: Int?, resetsAt: Date?, accountLabel: String? = nil) {
         remainingPercent = min(100, max(0, 100 - usedPercent))
         self.windowDurationMinutes = windowDurationMinutes
         self.resetsAt = resetsAt
+        self.accountLabel = accountLabel
     }
 }
 
@@ -133,10 +137,22 @@ private final class ResponseCollector: @unchecked Sendable {
         }
         let duration = primary["windowDurationMins"] as? Int
         let reset = (primary["resetsAt"] as? Int).map { Date(timeIntervalSince1970: TimeInterval($0)) }
+        // 防御性捕获账号 / 套餐标签。确切字段名未知（待 Step-0 probe），先扫描常见候选键，
+        // 任一非空字符串即采用；`CodexAccountResolver` 只对可识别的 plus/relay 词汇响应。
+        let labelCandidateKeys = ["plan", "tier", "account", "accountType", "subscription", "product", "label"]
+        var accountLabel: String?
+        for key in labelCandidateKeys {
+            if let value = (primary[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !value.isEmpty {
+                accountLabel = value
+                break
+            }
+        }
         result = CodexUsageSnapshot(
             usedPercent: usedPercent,
             windowDurationMinutes: duration,
-            resetsAt: reset
+            resetsAt: reset,
+            accountLabel: accountLabel
         )
         completion.signal()
     }

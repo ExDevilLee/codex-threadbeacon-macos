@@ -7,6 +7,7 @@ struct ContentView: View {
     @ObservedObject var codexUsageStore: CodexUsageStore
     @ObservedObject var updateCheckStore: UpdateCheckStore
     @ObservedObject var accessibilityPermissionStore: AccessibilityPermissionStore
+    @ObservedObject var resetSignalStore: ResetSignalStore
     @Environment(\.locale) private var locale
     @AppStorage("windowPinned") private var isWindowPinned = false
     @AppStorage(DisplayPreferenceKeys.refreshIntervalSeconds)
@@ -59,6 +60,7 @@ struct ContentView: View {
         }
         .task {
             await codexUsageStore.refresh()
+            resetSignalStore.observeUsage(codexUsageStore.snapshot)
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(for: .seconds(60))
@@ -66,6 +68,18 @@ struct ContentView: View {
                     return
                 }
                 await codexUsageStore.refresh()
+                resetSignalStore.observeUsage(codexUsageStore.snapshot)
+            }
+        }
+        .task {
+            await resetSignalStore.refreshForecast()
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(900))
+                } catch {
+                    return
+                }
+                await resetSignalStore.refreshForecast()
             }
         }
         .onChange(of: maximumTaskCount) { _, newValue in
@@ -413,6 +427,8 @@ struct ContentView: View {
                 .foregroundStyle(.tertiary)
 
             usageLabel
+
+            ResetSignalBell(store: resetSignalStore)
 
             Spacer(minLength: 4)
 

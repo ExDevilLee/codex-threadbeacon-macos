@@ -24,6 +24,7 @@ struct ThreadBeaconApp: App {
     @StateObject private var autoRecoverySettingsStore: AutoRecoverySettingsStore
     @StateObject private var autoRecoveryCircuitBreakerStore: AutoRecoveryCircuitBreakerStore
     @StateObject private var accessibilityPermissionStore: AccessibilityPermissionStore
+    @StateObject private var resetSignalStore: ResetSignalStore
     @AppStorage(DisplayPreferenceKeys.appTheme)
     private var appThemeRawValue = AppTheme.defaultValue.rawValue
     private let soundPlayer: SoundPlaybackService
@@ -146,6 +147,21 @@ struct ThreadBeaconApp: App {
             }
         ))
         _codexUsageStore = StateObject(wrappedValue: CodexUsageStore())
+
+        let resetSettingsRepository = ResetSignalSettingsRepository()
+        let resetSettings = resetSettingsRepository.load()
+        resetSettingsRepository.save(resetSettings)
+        let resetLogStore = ResetEventLogStore()
+        let resetStore = ResetSignalStore(settings: resetSettings, logStore: resetLogStore)
+        let appDefaults = UserDefaults.standard
+        resetStore.onLocalConfirmed = { _ in
+            let chime = appDefaults.object(forKey: ResetSignalPreferenceKeys.audibleChime) == nil
+                ? ResetSignalSettings.defaultAudibleChime
+                : appDefaults.bool(forKey: ResetSignalPreferenceKeys.audibleChime)
+            guard chime else { return }
+            player.preview(.builtIn(.chime))
+        }
+        _resetSignalStore = StateObject(wrappedValue: resetStore)
     }
 
     var body: some Scene {
@@ -154,7 +170,8 @@ struct ThreadBeaconApp: App {
                 store: store,
                 codexUsageStore: codexUsageStore,
                 updateCheckStore: updateCheckStore,
-                accessibilityPermissionStore: accessibilityPermissionStore
+                accessibilityPermissionStore: accessibilityPermissionStore,
+                resetSignalStore: resetSignalStore
             )
                 .frame(minWidth: 360, minHeight: 240)
                 .environment(\.locale, appLanguageStore.locale)
@@ -185,7 +202,8 @@ struct ThreadBeaconApp: App {
                 autoRecoveryLogStore: autoRecoveryLogStore,
                 autoRecoverySettingsStore: autoRecoverySettingsStore,
                 autoRecoveryCircuitBreakerStore: autoRecoveryCircuitBreakerStore,
-                accessibilityPermissionStore: accessibilityPermissionStore
+                accessibilityPermissionStore: accessibilityPermissionStore,
+                resetSignalStore: resetSignalStore
             )
             .environment(\.locale, appLanguageStore.locale)
             .environmentObject(appLanguageStore)

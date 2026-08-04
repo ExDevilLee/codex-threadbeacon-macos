@@ -46,6 +46,12 @@ enum TestRunner {
             + tokenCountFormatterTests
             + windowPlacementTests
             + windowPinModeTests
+            + resetSignalDetectorTests
+            + codexAccountResolverTests
+            + resetForecastServiceTests
+            + resetEventLogStoreTests
+            + resetSignalSettingsRepositoryTests
+            + resetSignalStoreTests
         var failures = 0
 
         for test in tests {

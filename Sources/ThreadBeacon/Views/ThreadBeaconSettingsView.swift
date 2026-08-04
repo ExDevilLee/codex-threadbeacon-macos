@@ -8,10 +8,14 @@ struct ThreadBeaconSettingsView: View {
     @ObservedObject var autoRecoverySettingsStore: AutoRecoverySettingsStore
     @ObservedObject var autoRecoveryCircuitBreakerStore: AutoRecoveryCircuitBreakerStore
     @ObservedObject var accessibilityPermissionStore: AccessibilityPermissionStore
+    @ObservedObject var resetSignalStore: ResetSignalStore
 
     var body: some View {
         TabView {
-            GeneralSettingsView(languageStore: languageStore)
+            GeneralSettingsView(
+                languageStore: languageStore,
+                resetSignalStore: resetSignalStore
+            )
                 .tabItem {
                     Label("通用", systemImage: "gearshape")
                 }
@@ -303,6 +307,18 @@ private struct GeneralSettingsView: View {
     @AppStorage(DisplayPreferenceKeys.colorBlindSafeStatusIndicators)
     private var usesColorBlindSafeStatusIndicators = DisplaySettings.defaultColorBlindSafeStatusIndicators
     @ObservedObject var languageStore: AppLanguageStore
+    @ObservedObject var resetSignalStore: ResetSignalStore
+
+    @AppStorage(ResetSignalPreferenceKeys.enabled)
+    private var resetSignalEnabled = ResetSignalSettings.defaultEnabled
+    @AppStorage(ResetSignalPreferenceKeys.externalForecastEnabled)
+    private var resetSignalExternalForecastEnabled = ResetSignalSettings.defaultExternalForecastEnabled
+    @AppStorage(ResetSignalPreferenceKeys.lookbackHours)
+    private var resetSignalLookbackHours = ResetSignalSettings.defaultLookbackHours
+    @AppStorage(ResetSignalPreferenceKeys.accountMode)
+    private var resetSignalAccountModeRaw = ResetSignalSettings.defaultAccountMode.rawValue
+    @AppStorage(ResetSignalPreferenceKeys.audibleChime)
+    private var resetSignalAudibleChime = ResetSignalSettings.defaultAudibleChime
 
     var body: some View {
         Form {
@@ -361,11 +377,60 @@ private struct GeneralSettingsView: View {
                 }
             }
 
+            Section("额度重置提醒") {
+                Toggle("启用重置提醒", isOn: $resetSignalEnabled)
+                    .onChange(of: resetSignalEnabled) { _, _ in pushResetSettings() }
+
+                Toggle("拉取外部预报（willcodexquotareset）", isOn: $resetSignalExternalForecastEnabled)
+                    .onChange(of: resetSignalExternalForecastEnabled) { _, _ in pushResetSettings() }
+
+                Picker("提醒回看窗口", selection: $resetSignalLookbackHours) {
+                    ForEach(ResetSignalSettings.supportedLookbackHours, id: \.self) { hours in
+                        Text(AppLocalization.formatted("%lld 小时", locale: locale, hours)).tag(hours)
+                    }
+                }
+                .onChange(of: resetSignalLookbackHours) { _, _ in pushResetSettings() }
+
+                Picker("账号模式", selection: $resetSignalAccountModeRaw) {
+                    Text("自动判断").tag(ResetSignalAccountMode.auto.rawValue)
+                    Text("强制 PLUS").tag(ResetSignalAccountMode.forcePlus.rawValue)
+                    Text("强制中转站").tag(ResetSignalAccountMode.forceRelay.rawValue)
+                }
+                .onChange(of: resetSignalAccountModeRaw) { _, _ in pushResetSettings() }
+
+                Toggle("本机确诊时播放提示音", isOn: $resetSignalAudibleChime)
+                    .onChange(of: resetSignalAudibleChime) { _, _ in pushResetSettings() }
+
+                Button("测试提醒") {
+                    resetSignalStore.presentPreview()
+                }
+
+                Text("铃铛在 footer 显示：PLUS 额度回升（本地确认，绿）或外部预报（橙）。中转站期间自动改用外部预报。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Text("修改后立即生效；暂停监听时仍可手动刷新。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
         .formStyle(.grouped)
+    }
+
+    private func pushResetSettings() {
+        let current = resetSignalStore.currentSettings()
+        resetSignalStore.updateSettings(ResetSignalSettings(
+            enabled: resetSignalEnabled,
+            externalForecastEnabled: resetSignalExternalForecastEnabled,
+            lookbackHours: resetSignalLookbackHours,
+            scoreThreshold: current.scoreThreshold,
+            accountMode: ResetSignalAccountMode(rawValue: resetSignalAccountModeRaw) ?? .auto,
+            lowRemainingThreshold: current.lowRemainingThreshold,
+            highRemainingThreshold: current.highRemainingThreshold,
+            minimumJump: current.minimumJump,
+            plusWindowMinutes: current.plusWindowMinutes,
+            audibleChime: resetSignalAudibleChime
+        ))
     }
 
     private var languageBinding: Binding<String> {
