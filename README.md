@@ -31,6 +31,8 @@ ThreadBeacon 的紧凑列表适合放在 7 英寸等竖向扩展屏上：MacBook
 
 安装并启动：
 
+当前推荐试用版本：[v0.1.13](https://github.com/ExDevilLee/codex-threadbeacon-macos/releases/tag/v0.1.13)（prerelease 技术预览）。GitHub Release 下载 `ThreadBeacon-v0.1.13-macos-universal.zip`；也可使用下方 Homebrew Cask。
+
 ```bash
 brew install --cask ExDevilLee/tap/threadbeacon
 ```
@@ -181,7 +183,7 @@ shasum -a 256 -c ThreadBeacon-vX.Y.Z-macos-universal.zip.sha256
 - 版本变更：[`CHANGELOG.md`](CHANGELOG.md)
 - 后续候选：[`ROADMAP.md`](ROADMAP.md)
 - 参与开发：[`CONTRIBUTING.md`](CONTRIBUTING.md)
-- 普通问题：使用 GitHub Issue Forms，请勿上传任务标题、会话内容、数据库或本机路径。
+- [提交试用反馈](https://github.com/ExDevilLee/codex-threadbeacon-macos/issues/new/choose)：请勿上传任务标题、会话内容、数据库或本机路径。
 - 安全问题：见 [`SECURITY.md`](SECURITY.md)。
 
 ## App 图标
