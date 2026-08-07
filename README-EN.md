@@ -34,6 +34,8 @@ Before starting, make sure that:
 
 Install and launch:
 
+Current recommended preview: [v0.1.13](https://github.com/ExDevilLee/codex-threadbeacon-macos/releases/tag/v0.1.13) (prerelease technical preview). Download `ThreadBeacon-v0.1.13-macos-universal.zip` from GitHub Release, or use the Homebrew Cask below.
+
 ```bash
 brew install --cask ExDevilLee/tap/threadbeacon
 ```
@@ -201,7 +203,7 @@ Build locally:
 - Changes: [`CHANGELOG.md`](CHANGELOG.md)
 - Future candidates: [`ROADMAP.md`](ROADMAP.md)
 - Contributing: [`CONTRIBUTING.md`](CONTRIBUTING.md)
-- Ordinary reports: use GitHub Issue Forms and never upload task titles, conversations, databases,
+- [Submit trial feedback](https://github.com/ExDevilLee/codex-threadbeacon-macos/issues/new/choose); never upload task titles, conversations, databases,
   or local paths.
 - Security reports: see [`SECURITY.md`](SECURITY.md).
 
