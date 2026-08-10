@@ -7,6 +7,18 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-08-10
+
+### Added
+
+- 底栏新增额度重置信号铃铛：本机确认 PLUS 额度从耗尽回升时显示绿色提醒；处于中转站或无法
+  本机确认时，可使用外部预报作为橙色提示。提醒仅辅助人工判断，不会自动切换账号或中转站。
+
+### Changed
+
+- 外部预报弹窗现在完整显示预报正文、支持选中复制，并显示预报发布时间，避免长文本被截断后
+  无法核对原始信息。
+
 ## [0.1.13] - 2026-07-30
 
 ### Added
@@ -246,7 +258,8 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
   macOS Gatekeeper 可能要求用户在首次打开时确认来源。
 - 登录时启动已经实现，但在当前发布签名条件下不承诺可用。
 
-[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.13...HEAD
+[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.14...HEAD
+[0.1.14]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.11...v0.1.12
 [0.1.9]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.8...v0.1.9

@@ -20,7 +20,14 @@ struct ResetSignalPopoverView: View {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+
+            if let publishedAt = publishedAtText {
+                Text(publishedAt)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
             }
 
             Text(suggestion)
@@ -100,6 +107,16 @@ struct ResetSignalPopoverView: View {
         case .uncertain:
             return "建议手动核对用量后再决定是否切回。"
         }
+    }
+
+    /// 外部预报的发生时间来自预报源；本机确诊则不把本地观测时间误写为预报发布时间。
+    private var publishedAtText: String? {
+        guard event.source == .externalOnly else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        return "发布时间：\(formatter.string(from: event.occurredAt))"
     }
 
     private var remainingLabel: String {
