@@ -102,7 +102,11 @@ public final class ResetSignalStore: ObservableObject {
         } catch {
             return
         }
-        guard let newest = events.first else { return }
+        let newest = events.first { event in
+            guard let acknowledgedAt = logStore.acknowledgedExternalForecastAt else { return true }
+            return event.pubDate > acknowledgedAt
+        }
+        guard let newest else { return }
 
         // 外部事件仅在本机未确诊（非 PLUS，或尚无 localConfirmed）时作为兜底采用，
         // 且只在新于当前事件时覆盖，避免把更强的本机确诊冲掉。
@@ -126,6 +130,9 @@ public final class ResetSignalStore: ObservableObject {
 
     /// 用户手动消除（"已切回 PLUS / 知道了"）。
     public func dismiss() {
+        if let event = lastResetEvent, event.source == .externalOnly {
+            logStore.acknowledgeExternalForecast(at: event.occurredAt)
+        }
         lastResetEvent = nil
         updateDisplayState()
     }

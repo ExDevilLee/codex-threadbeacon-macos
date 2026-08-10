@@ -6,6 +6,10 @@ private final class TestClock: @unchecked Sendable {
     init(_ t: Date) { self.t = t }
 }
 
+private final class TestForecastFeed: @unchecked Sendable {
+    var events: [ResetForecastEvent] = []
+}
+
 private func usage(remaining: Int, window: Int = 10_080, resetsAt: Date? = nil) -> CodexUsageSnapshot {
     CodexUsageSnapshot(usedPercent: 100 - remaining, windowDurationMinutes: window, resetsAt: resetsAt)
 }
@@ -111,6 +115,66 @@ let resetSignalStoreTests = [
 
             store.dismiss()
             try expect(store.displayState == .hidden, "dismiss should hide the bell")
+            try? FileManager.default.removeItem(at: url)
+        }
+    },
+    TestCase(name: "reset store suppresses a dismissed forecast until a newer event arrives") {
+        let clock = TestClock(Date(timeIntervalSince1970: 1_000))
+        let url = tempLogURL()
+        let feed = TestForecastFeed()
+        let first = ResetForecastEvent(
+            pubDate: Date(timeIntervalSince1970: 900),
+            title: "first forecast",
+            link: "first",
+            resetSignalStrength: nil,
+            category: nil
+        )
+        let newer = ResetForecastEvent(
+            pubDate: Date(timeIntervalSince1970: 950),
+            title: "newer forecast",
+            link: "newer",
+            resetSignalStrength: nil,
+            category: nil
+        )
+        feed.events = [first]
+        let forecast: @Sendable (Date, TimeInterval, Double) async throws -> [ResetForecastEvent] = { _, _, _ in
+            feed.events
+        }
+        let store = await MainActor.run {
+            let store = makeStore(clock: clock, url: url, forecast: forecast)
+            store.observeUsage(usage(remaining: 90, window: 1_440, resetsAt: Date(timeIntervalSince1970: 2_000)))
+            return store
+        }
+
+        await store.refreshForecast()
+        try await MainActor.run {
+            try expect(store.displayState.event?.occurredAt == first.pubDate,
+                       "first unacknowledged forecast should be displayed")
+            store.dismiss()
+        }
+
+        await store.refreshForecast()
+        try await MainActor.run {
+            try expect(store.displayState == .hidden,
+                       "the same dismissed forecast must not reappear on the next poll")
+        }
+
+        let reloaded = await MainActor.run {
+            let reloaded = makeStore(clock: clock, url: url, forecast: forecast)
+            reloaded.observeUsage(usage(remaining: 90, window: 1_440, resetsAt: Date(timeIntervalSince1970: 2_000)))
+            return reloaded
+        }
+        await reloaded.refreshForecast()
+        try await MainActor.run {
+            try expect(reloaded.displayState == .hidden,
+                       "the dismissed forecast must stay hidden after the app restarts")
+        }
+
+        feed.events = [newer, first]
+        await reloaded.refreshForecast()
+        try await MainActor.run {
+            try expect(reloaded.displayState.event?.occurredAt == newer.pubDate,
+                       "a forecast published after the dismissed one should be displayed")
             try? FileManager.default.removeItem(at: url)
         }
     },

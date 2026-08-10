@@ -64,5 +64,36 @@ let resetEventLogStoreTests = [
 
             try? FileManager.default.removeItem(at: url)
         }
+    },
+    TestCase(name: "reset log persists the acknowledged external forecast watermark") {
+        try await MainActor.run {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("reset-log-\(UUID().uuidString).json")
+            let publishedAt = Date(timeIntervalSince1970: 123)
+            let store = ResetEventLogStore(fileURL: url)
+            store.acknowledgeExternalForecast(at: publishedAt)
+
+            let reloaded = ResetEventLogStore(fileURL: url)
+            try expect(reloaded.acknowledgedExternalForecastAt == publishedAt,
+                       "acknowledged forecast watermark should persist across instances")
+
+            try? FileManager.default.removeItem(at: url)
+        }
+    },
+    TestCase(name: "reset log reads legacy event arrays") {
+        try await MainActor.run {
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("reset-log-\(UUID().uuidString).json")
+            let legacy = [makeEvent("reset:w1", second: 100)]
+            try JSONEncoder().encode(legacy).write(to: url)
+
+            let store = ResetEventLogStore(fileURL: url)
+            try expect(store.entries.first?.id == "reset:w1",
+                       "legacy event-array history should remain readable after the schema upgrade")
+            try expect(store.acknowledgedExternalForecastAt == nil,
+                       "legacy histories should have no external forecast watermark")
+
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 ]

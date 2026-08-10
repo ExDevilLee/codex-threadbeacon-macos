@@ -4,13 +4,15 @@ import Foundation
 /// 重置事件历史日志（仿 `AutoRecoveryLogStore`）。
 ///
 /// 落盘到 `~/Library/Application Support/ThreadBeacon/reset-signal-log.json`，
-/// 上限 200 条。启动时用它回填 detector 的去重集合，避免重启后对同一窗口重复响铃。
+/// 上限 200 条。启动时用它回填 detector 的去重集合，并保存外部预报的已确认水位，
+/// 避免重启后再次提示用户已经确认过的预报。
 @MainActor
 public final class ResetEventLogStore: ObservableObject {
     nonisolated public static let maximumEntries = 200
     nonisolated public static let dedupCapacity = 256
 
     @Published public private(set) var entries: [ResetSignalEvent] = []
+    @Published public private(set) var acknowledgedExternalForecastAt: Date?
 
     private let fileURL: URL
 
@@ -28,6 +30,14 @@ public final class ResetEventLogStore: ObservableObject {
 
     public func clear() {
         entries.removeAll()
+        acknowledgedExternalForecastAt = nil
+        persist()
+    }
+
+    /// 确认一条外部预报。水位只前进，确保旧预报不会在后续轮询或重启后再次显示。
+    public func acknowledgeExternalForecast(at publishedAt: Date) {
+        guard acknowledgedExternalForecastAt.map({ publishedAt > $0 }) ?? true else { return }
+        acknowledgedExternalForecastAt = publishedAt
         persist()
     }
 
@@ -43,18 +53,31 @@ public final class ResetEventLogStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode([ResetSignalEvent].self, from: data) else {
+        guard let data = try? Data(contentsOf: fileURL) else { return }
+        if let state = try? JSONDecoder().decode(PersistedState.self, from: data) {
+            entries = Array(state.entries.prefix(Self.maximumEntries))
+            acknowledgedExternalForecastAt = state.acknowledgedExternalForecastAt
             return
         }
-        entries = Array(decoded.prefix(Self.maximumEntries))
+        // v0.1.14 之前只落盘数组；保留兼容读取，避免升级后丢失本机重置信号历史。
+        if let legacyEntries = try? JSONDecoder().decode([ResetSignalEvent].self, from: data) {
+            entries = Array(legacyEntries.prefix(Self.maximumEntries))
+        }
     }
 
     private func persist() {
         entries = Array(entries.prefix(Self.maximumEntries))
-        guard let data = try? JSONEncoder().encode(entries) else { return }
+        guard let data = try? JSONEncoder().encode(PersistedState(
+            entries: entries,
+            acknowledgedExternalForecastAt: acknowledgedExternalForecastAt
+        )) else { return }
         let directory = fileURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? data.write(to: fileURL, options: .atomic)
+    }
+
+    private struct PersistedState: Codable {
+        let entries: [ResetSignalEvent]
+        let acknowledgedExternalForecastAt: Date?
     }
 }
