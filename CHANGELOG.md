@@ -7,6 +7,13 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-08-10
+
+### Fixed
+
+- 点击"知道了"后，已确认的外部预报不会在下一次轮询或重启后再次出现。系统现在持久记录
+  已确认预报的发布时间作为水位线，只有发布时间更晚的新预报才会再次提醒。
+
 ## [0.1.14] - 2026-08-10
 
 ### Added
@@ -258,8 +265,8 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
   macOS Gatekeeper 可能要求用户在首次打开时确认来源。
 - 登录时启动已经实现，但在当前发布签名条件下不承诺可用。
 
-[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.14...HEAD
-[0.1.14]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.13...v0.1.14
+[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.15...HEAD
+[0.1.15]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.14...v0.1.15
 [0.1.13]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.11...v0.1.12
 [0.1.9]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.8...v0.1.9
