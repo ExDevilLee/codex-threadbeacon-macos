@@ -37,14 +37,17 @@ public struct RolloutRecoveryCheckpointParser: Sendable {
 
     public func parse(lines: [String]) -> RolloutRecoveryCheckpoint {
         let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
+        // Older Foundation versions reject fractional seconds with JSONDecoder.iso8601.
+        let fractional = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        let whole = Date.ISO8601FormatStyle()
         var latestUserMessageAt: Date?
         var latestTaskStartedAt: Date?
 
         for line in lines {
             guard let data = line.data(using: .utf8),
                   let event = try? decoder.decode(EventEnvelope.self, from: data),
-                  event.type == "event_msg" else {
+                  event.type == "event_msg",
+                  let timestamp = (try? fractional.parse(event.timestamp)) ?? (try? whole.parse(event.timestamp)) else {
                 continue
             }
 
@@ -54,9 +57,9 @@ public struct RolloutRecoveryCheckpointParser: Sendable {
                       Self.normalize(message) == expectedUserMessage else {
                     continue
                 }
-                latestUserMessageAt = max(latestUserMessageAt ?? .distantPast, event.timestamp)
+                latestUserMessageAt = max(latestUserMessageAt ?? .distantPast, timestamp)
             case "task_started":
-                latestTaskStartedAt = max(latestTaskStartedAt ?? .distantPast, event.timestamp)
+                latestTaskStartedAt = max(latestTaskStartedAt ?? .distantPast, timestamp)
             default:
                 continue
             }
@@ -74,7 +77,7 @@ public struct RolloutRecoveryCheckpointParser: Sendable {
 }
 
 private struct EventEnvelope: Decodable {
-    let timestamp: Date
+    let timestamp: String
     let type: String
     let payload: EventPayload
 }
