@@ -181,6 +181,9 @@ Homebrew instructions above. Do not disable system-wide security protections.
 
 ## Known Limitations
 
+- Archived favorites support `.jsonl.zst`. If the indexed `.jsonl` is missing, ThreadBeacon tries only
+  the same path with `.zst` appended. It scans the archive once and reuses in-memory metadata on
+  refresh. Archived tasks stay idle.
 - An unresolved task with no recent rollout events may temporarily appear as unknown even while a
   quiet tool call is still running.
 - Approval waiting depends on Codex Desktop's current internal log format. User-input waiting is

@@ -31,10 +31,15 @@ public final class CompactionHistoryRepository: @unchecked Sendable {
     private let lock = NSLock()
     private var states: [String: FileState] = [:]
 
-    public init() {}
+    private let archives: CompressedRolloutReader
+
+    public init(parser: RolloutTailParser = RolloutTailParser()) {
+        archives = parser.archives
+    }
 
     public func history(for fileURL: URL) throws -> CompactionHistory {
-        try lock.withLock {
+        if let archive = try archives.readIfNeeded(fileURL) { return archive.history }
+        return try lock.withLock {
             try historyWhileLocked(for: fileURL.standardizedFileURL)
         }
     }
@@ -82,17 +87,47 @@ public final class CompactionHistoryRepository: @unchecked Sendable {
             : Data(segments.last ?? Data.SubSequence())
 
         for segment in completeSegments where !segment.isEmpty {
-            guard let candidate = parseCandidate(from: Data(segment)) else {
+            guard let candidate = Self.parseCandidate(from: Data(segment)) else {
                 continue
             }
-            apply(candidate, to: &state)
+            Self.apply(candidate, to: &state)
         }
 
         states[key] = state
         return state.history
     }
 
-    private func apply(_ candidate: Candidate, to state: inout FileState) {
+    // Stream the entire archive for history, independently of the status tail.
+    struct ArchiveScanner {
+        private static let marker = Data("compacted".utf8)
+        private static let newline = Data([0x0A])
+        private var state = FileState(fileNumber: 0, modificationDate: nil)
+        private var skippingOversizedLine = false
+        var history: CompactionHistory { state.history }
+
+        mutating func append(_ data: Data) {
+            var start = data.startIndex
+            while start < data.endIndex {
+                let newline = data.range(of: Self.newline, in: start..<data.endIndex)
+                let end = newline?.lowerBound ?? data.endIndex
+                if state.trailingData.count + (end - start) > 8 * 1024 * 1024 {
+                    skippingOversizedLine = true
+                }
+                if !skippingOversizedLine { state.trailingData.append(data[start..<end]) }
+                guard let newline else { break }
+                if !skippingOversizedLine,
+                   state.trailingData.range(of: Self.marker) != nil,
+                   let candidate = parseCandidate(from: state.trailingData) {
+                    apply(candidate, to: &state)
+                }
+                state.trailingData.removeAll(keepingCapacity: true)
+                skippingOversizedLine = false
+                start = newline.upperBound
+            }
+        }
+    }
+
+    private static func apply(_ candidate: Candidate, to state: inout FileState) {
         state.lastCompletedAt = max(state.lastCompletedAt ?? .distantPast, candidate.date)
         if let previous = state.lastCandidate,
            previous.kind != candidate.kind,
@@ -104,7 +139,7 @@ public final class CompactionHistoryRepository: @unchecked Sendable {
         state.lastCandidate = candidate
     }
 
-    private func parseCandidate(from data: Data) -> Candidate? {
+    private static func parseCandidate(from data: Data) -> Candidate? {
         guard
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let timestamp = object["timestamp"] as? String,
@@ -124,7 +159,7 @@ public final class CompactionHistoryRepository: @unchecked Sendable {
         return nil
     }
 
-    private func parseDate(_ value: String) -> Date? {
+    private static func parseDate(_ value: String) -> Date? {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return fractional.date(from: value) ?? ISO8601DateFormatter().date(from: value)

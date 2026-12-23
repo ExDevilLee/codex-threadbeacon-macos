@@ -28,7 +28,7 @@ public struct ThreadStatusLoader: Sendable {
         let titleRepository = SessionIndexTitleRepository(indexURL: CodexPaths.sessionIndexURL)
         let logRepository = LogEventRepository(databaseURL: CodexPaths.logsDatabaseURL)
         let approvalRepository = DesktopApprovalLogRepository()
-        let compactionHistoryRepository = CompactionHistoryRepository()
+        let compactionHistoryRepository = CompactionHistoryRepository(parser: parser)
         self.init(
             loadRecords: { limit in try repository.loadRecent(limit: limit) },
             loadIncludedRecords: { threadIDs in try repository.loadByIDs(Array(threadIDs)) },

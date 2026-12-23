@@ -20,3 +20,9 @@ ThreadBeacon includes the following audio assets. Both are dedicated to the publ
 - Bundled file: `Resources/Sounds/Done-Bassguitar-Notification.wav`
 - Processing: the official Freesound high-quality MP3 preview was converted to 44.1 kHz,
   16-bit stereo WAV without other modification.
+
+## Zstandard
+
+ThreadBeacon links [libzstd v1.6.0](https://github.com/facebook/zstd/tree/916e8e70b33317d469a41ee837e47317807815c8)
+under the [BSD license](Resources/Zstd-LICENSE.txt). The app includes this notice in
+`Contents/Resources/Zstd-LICENSE.txt`.

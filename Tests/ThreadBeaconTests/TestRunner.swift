@@ -18,6 +18,7 @@ enum TestRunner {
             + codexCLIResolverTests
             + codexUsageTests
             + compactionHistoryRepositoryTests
+            + compressedRolloutTests
             + dataSourceHealthTests
             + displaySettingsTests
             + statusIndicatorPresentationTests

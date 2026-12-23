@@ -12,9 +12,12 @@ func canonicalRolloutEvent(_ type: String) -> String {
 public struct RolloutTailParser: Sendable {
     public static let maximumBytes = 2 * 1024 * 1024
 
+    let archives = CompressedRolloutReader()
+
     public init() {}
 
     public func parse(fileURL: URL) throws -> RolloutObservation {
+        if let archive = try archives.readIfNeeded(fileURL) { return archive.observation }
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
 
@@ -23,9 +26,12 @@ public struct RolloutTailParser: Sendable {
             ? size - UInt64(Self.maximumBytes)
             : 0
         try handle.seek(toOffset: start)
-        var data = try handle.readToEnd() ?? Data()
+        return parseTail(try handle.readToEnd() ?? Data(), truncated: start > 0)
+    }
 
-        if start > 0 {
+    func parseTail(_ tail: Data, truncated: Bool) -> RolloutObservation {
+        var data = tail
+        if truncated {
             guard let newline = data.firstIndex(of: 0x0A) else {
                 return RolloutObservation()
             }

@@ -12,7 +12,9 @@
 		100000000000000000000003 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000012 /* AppIcon.icns */; };
 		100000000000000000000004 /* Sounds in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000013 /* Sounds */; };
 		100000000000000000000005 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000014 /* Localizable.xcstrings */; };
+		200000000000000000000005 /* Zstd-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000014 /* Zstd-LICENSE.txt */; };
 		100000000000000000000007 /* ThreadBeaconCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 100000000000000000000011 /* ThreadBeaconCore.framework */; };
+		100000000000000000000008 /* libzstd in Frameworks */ = {isa = PBXBuildFile; productRef = 200000000000000000000091 /* libzstd */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -52,6 +54,7 @@
 		100000000000000000000012 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = AppIcon.icns; sourceTree = "<group>"; };
 		100000000000000000000013 /* Sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sounds; sourceTree = "<group>"; };
 		100000000000000000000014 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		200000000000000000000014 /* Zstd-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Zstd-LICENSE.txt; sourceTree = "<group>"; };
 		100000000000000000000015 /* ThreadBeacon-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "ThreadBeacon-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -81,6 +84,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				100000000000000000000008 /* libzstd in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -104,6 +108,7 @@
 				100000000000000000000012 /* AppIcon.icns */,
 				100000000000000000000013 /* Sounds */,
 				100000000000000000000014 /* Localizable.xcstrings */,
+				200000000000000000000014 /* Zstd-LICENSE.txt */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -169,6 +174,7 @@
 			);
 			name = ThreadBeaconCore;
 			packageProductDependencies = (
+				200000000000000000000091 /* libzstd */,
 			);
 			productName = ThreadBeaconCore;
 			productReference = 100000000000000000000011 /* ThreadBeaconCore.framework */;
@@ -202,6 +208,9 @@
 			);
 			mainGroup = 100000000000000000000070;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				200000000000000000000090 /* XCRemoteSwiftPackageReference "zstd" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 100000000000000000000073 /* Products */;
 			projectDirPath = "";
@@ -231,6 +240,7 @@
 				100000000000000000000003 /* AppIcon.icns in Resources */,
 				100000000000000000000004 /* Sounds in Resources */,
 				100000000000000000000005 /* Localizable.xcstrings in Resources */,
+				200000000000000000000005 /* Zstd-LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -260,6 +270,25 @@
 			targetProxy = 100000000000000000000020 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		200000000000000000000090 /* XCRemoteSwiftPackageReference "zstd" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/facebook/zstd.git";
+			requirement = {
+				kind = revision;
+				revision = 916e8e70b33317d469a41ee837e47317807815c8;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		200000000000000000000091 /* libzstd */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 200000000000000000000090 /* XCRemoteSwiftPackageReference "zstd" */;
+			productName = libzstd;
+		};
+/* End XCSwiftPackageProductDependency section */
 
 /* Begin XCBuildConfiguration section */
 		100000000000000000000090 /* Debug */ = {

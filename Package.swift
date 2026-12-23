@@ -10,11 +10,14 @@ let package = Package(
     products: [
         .executable(name: "ThreadBeacon", targets: ["ThreadBeacon"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/facebook/zstd.git", revision: "916e8e70b33317d469a41ee837e47317807815c8")
+    ],
     targets: [
         .systemLibrary(name: "CSQLite"),
         .target(
             name: "ThreadBeaconCore",
-            dependencies: ["CSQLite"]
+            dependencies: ["CSQLite", .product(name: "libzstd", package: "zstd")]
         ),
         .executableTarget(
             name: "ThreadBeacon",
@@ -23,7 +26,7 @@ let package = Package(
         ),
         .executableTarget(
             name: "ThreadBeaconTests",
-            dependencies: ["ThreadBeaconCore", "CSQLite"],
+            dependencies: ["ThreadBeaconCore", "CSQLite", .product(name: "libzstd", package: "zstd")],
             path: "Tests/ThreadBeaconTests"
         ),
         .executableTarget(

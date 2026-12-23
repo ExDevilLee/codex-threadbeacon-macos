@@ -10,7 +10,8 @@ ThreadBeacon 只在本机读取以下 Codex 数据：
 - `~/.codex/session_index.jsonl` 中与主任务或已展开直接 Subagent ID 对应的最新 rename
   名称。
 - rollout JSONL 尾部的事件类型、时间戳和 Token 数字字段，用于判断状态并计算会话
-  累计与当前 turn 概览。
+  累计与当前 turn 概览。对于 `.jsonl.zst`，App 在内存中分块解压，读取末尾最多 2 MiB
+  的事件并扫描压缩完成标记。仅缓存文件标识、解析结果或损坏状态，不保存解压后的正文或生成明文副本。
 - `~/.codex/logs_2.sqlite` 中当前可见主任务的少量结构化日志。查询仅允许
   `codex_http_client::default_client`、`codex_http_client::client`、
   `codex_core::responses_retry` 和 `codex_core::session::turn` 四个 target，并只提取
@@ -51,7 +52,7 @@ App 不提取 reasoning summary、用户消息、助手回复正文、完整请�
 - 当前公开 UI 不提供归档恢复入口，因此正常使用不会执行 `codex unarchive` 或修改 Codex
   归档状态。仓库保留了已验证的底层恢复 POC，待 Codex App 提供可靠恢复侧边栏并打开任务
   的公开接口后再重新评估；该 POC 不直接写入 Codex SQLite，也不调用 Codex App 私有 IPC。
-- 压缩历史统计只读 rollout，用于显示累计完成次数和最近完成时间；App 不读取会话正文、摘要、
+- 压缩历史统计只读 rollout，用于显示累计完成次数和最近完成时间；App 不提取会话正文、摘要、
   Reasoning、工作目录或 transcript 路径。
 - 当前版本不使用通讯录、位置、相机或麦克风权限。Settings 的“自动恢复”页会读取当前 App 的
   Accessibility 授权状态；只有用户主动点击“请求授权”时才请求 macOS 辅助功能权限，也可由用户
