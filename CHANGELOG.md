@@ -7,6 +7,8 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-23
+
 ### Fixed
 
 - 修复 Codex 在 `task_complete` 中返回结构化错误时，任务被误标为“刚完成”并可能触发完成提示的问题。
@@ -271,7 +273,8 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
   macOS Gatekeeper 可能要求用户在首次打开时确认来源。
 - 登录时启动已经实现，但在当前发布签名条件下不承诺可用。
 
-[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.16...HEAD
+[0.1.16]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.14...v0.1.15
 [0.1.13]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.11...v0.1.12
