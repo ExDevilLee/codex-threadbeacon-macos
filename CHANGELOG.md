@@ -7,6 +7,20 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-12-23
+
+### Fixed
+
+- 修复 Codex 将归档写为 `.jsonl.zst` 后，收藏任务的 Rollout 显示不可用、事件和 Token 详情缺失的问题。
+  支持直接读取压缩路径，也支持在原 `.jsonl` 缺失时读取同名压缩包。原文件存在时优先读取原文件。
+- 分块解压并复用事件与上下文压缩统计，不生成明文文件。损坏或截断的压缩包仍报告读取失败。
+  归档任务保持空闲，不触发完成提示，归档内容不用于确认自动恢复。
+
+### 安装说明
+
+本预览包采用 ad-hoc 签名，未使用 Developer ID 签名，未经 Apple 公证。首次打开可能受到
+Gatekeeper 限制，请先核对下载来源和 SHA-256。当前版本不保证登录时启动可用。
+
 ## [0.1.17] - 2026-12-23
 
 ### Fixed
@@ -283,7 +297,8 @@ macOS 15 的恢复确认回归测试未通过，未发布安装包。修复已�
   macOS Gatekeeper 可能要求用户在首次打开时确认来源。
 - 登录时启动已经实现，但在当前发布签名条件下不承诺可用。
 
-[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.17...HEAD
+[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.18...HEAD
+[0.1.18]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.15...v0.1.17
 [0.1.16]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.14...v0.1.15
