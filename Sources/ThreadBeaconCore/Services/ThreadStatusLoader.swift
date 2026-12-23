@@ -373,9 +373,9 @@ public struct ThreadStatusLoader: Sendable {
             return nil
         }
         if incident.phase == .retrying,
-           observation.status == .justCompleted,
-           let completedAt = observation.statusChangedAt,
-           completedAt > incident.occurredAt {
+           observation.status == .justCompleted || observation.status == .error,
+           let terminalAt = observation.statusChangedAt,
+           terminalAt > incident.occurredAt {
             return nil
         }
         return incident
@@ -392,6 +392,7 @@ public struct ThreadStatusLoader: Sendable {
         let clearingDates = [
             observation.latestTaskStartedAt,
             observation.completionEventAt,
+            observation.status == .error ? observation.statusChangedAt : nil,
             observation.interruptionEventAt,
             incident?.occurredAt
         ].compactMap { $0 }

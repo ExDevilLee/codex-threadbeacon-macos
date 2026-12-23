@@ -2,6 +2,37 @@ import ThreadBeaconCore
 import Foundation
 
 let threadStatusStoreTests = [
+    TestCase(name: "failed rollout and restart never replay an old done or request recovery") {
+        let lines = [
+            #"{"timestamp":"2026-12-23T00:00:00Z","type":"event_msg","payload":{"type":"task_complete"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:01Z","type":"event_msg","payload":{"type":"task_started"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:02Z","type":"event_msg","payload":{"type":"task_complete","error":{"message":"fixture"}}}"#
+        ]
+        let events = EventBox()
+        let recoveries = RecoveryCallBox()
+        let completions = CompletionCallBox()
+        for tail in [lines, lines + [
+            #"{"timestamp":"2026-12-23T00:00:03Z","type":"event_msg","payload":{"type":"task_started"}}"#
+        ]] {
+            let loader = ThreadStatusLoader(
+                loadRecords: { _ in [ThreadRecord(id: "fixture", title: "Test", rolloutPath: "/tmp/test", updatedAt: Date())] },
+                observe: { _ in RolloutTailParser().parse(lines: tail) }
+            )
+            let rows = try await loader.load(limit: 1)
+            let store = await MainActor.run {
+                ThreadStatusStore(
+                    load: { _ in rows },
+                    onNotification: { events.append($0) },
+                    onAutoRecovery: { recoveries.append($0) },
+                    onTaskCompletion: { completions.append(threadID: $0, completedAt: $1) }
+                )
+            }
+            await store.refresh(notificationPolicy: .notify)
+            try expect(events.values.isEmpty, "no success sound")
+            try expect(recoveries.values.isEmpty, "no automatic prompt")
+            try expect(completions.values.isEmpty, "no circuit reset")
+        }
+    },
     TestCase(name: "store applies a new visible limit immediately and to the next load") {
         let requests = LoadRequestBox()
         let candidates = Array(1...6).map { index in

@@ -7,6 +7,12 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
 
 ## [Unreleased]
 
+### Fixed
+
+- 修复 Codex 在 `task_complete` 中返回结构化错误时，任务被误标为“刚完成”并可能触发完成提示的问题。
+  失败状态不会沿用上一轮的完成记录，也不会仅凭该错误发送恢复提示。
+- 兼容 Codex 的 `turn_started` 和 `turn_complete` 事件别名，保留每轮 Token 增量和恢复确认的双重校验。
+
 ## [0.1.15] - 2026-08-10
 
 ### Fixed

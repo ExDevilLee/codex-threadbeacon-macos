@@ -1,5 +1,14 @@
 import Foundation
 
+// Codex writes task_* in rollouts and accepts turn_* as wire aliases.
+func canonicalRolloutEvent(_ type: String) -> String {
+    switch type {
+    case "turn_started": "task_started"
+    case "turn_complete": "task_complete"
+    default: type
+    }
+}
+
 public struct RolloutTailParser: Sendable {
     public static let maximumBytes = 2 * 1024 * 1024
 
@@ -33,7 +42,7 @@ public struct RolloutTailParser: Sendable {
         var latestTurn: Date?
         var latestFinal: Date?
         var latestEvent: Date?
-        var latestCompletionEventAt: Date?
+        var latestTerminal: (date: Date, status: ThreadDisplayStatus)?
         var latestTaskStartedAt: Date?
         var latestInterruptedAt: Date?
         var latestTokenUsage: TokenUsage?
@@ -64,22 +73,31 @@ public struct RolloutTailParser: Sendable {
             if object["type"] as? String == "event_msg",
                let payload = object["payload"] as? [String: Any],
                let eventType = payload["type"] as? String {
-                if eventType == "task_started" {
+                switch canonicalRolloutEvent(eventType) {
+                case "task_started":
                     currentTurnBaseline = latestTokenUsage
                     latestTaskStartedAt = max(latestTaskStartedAt ?? .distantPast, date)
-                } else if eventType == "task_complete" {
-                    latestCompletionEventAt = max(latestCompletionEventAt ?? .distantPast, date)
-                } else if eventType == "turn_aborted",
-                          payload["reason"] as? String == "interrupted" {
+                case "task_complete":
+                    if let latestTerminal, latestTerminal.date > date { continue }
+                    // ErrorEvent.message is required. Never keep or classify its contents.
+                    if let error = payload["error"], !(error is NSNull) {
+                        guard (error as? [String: Any])?["message"] is String else { continue }
+                        latestTerminal = (date, .error)
+                    } else {
+                        latestTerminal = (date, .justCompleted)
+                    }
+                case "turn_aborted" where payload["reason"] as? String == "interrupted":
                     let completedAt = normalizedString(payload["completed_at"])
                         .flatMap(parseDate)
                     let interruptedAt = max(date, completedAt ?? .distantPast)
                     latestInterruptedAt = max(latestInterruptedAt ?? .distantPast, interruptedAt)
                     latestEvent = max(latestEvent ?? .distantPast, interruptedAt)
-                } else if eventType == "token_count",
-                          let usage = parseTokenUsage(from: payload) {
+                case "token_count":
+                    guard let usage = parseTokenUsage(from: payload) else { continue }
                     latestTokenUsage = usage
                     latestTokenEventAt = date
+                default:
+                    break
                 }
             }
 
@@ -100,13 +118,17 @@ public struct RolloutTailParser: Sendable {
         }
 
         let latestRunningAt = [latestTurn, latestTaskStartedAt].compactMap { $0 }.max()
-        let latestCompletedAt = [latestFinal, latestCompletionEventAt].compactMap { $0 }.max()
+        let latestCompletedAt = [latestFinal, latestTerminal?.date].compactMap { $0 }.max()
         let status: ThreadDisplayStatus
         let statusChangedAt: Date?
         if let latestCompletedAt,
            latestCompletedAt >= (latestInterruptedAt ?? .distantPast),
            latestCompletedAt >= (latestRunningAt ?? .distantPast) {
-            status = .justCompleted
+            if let latestTerminal, latestTerminal.date == latestCompletedAt {
+                status = latestTerminal.status
+            } else {
+                status = .justCompleted
+            }
             statusChangedAt = latestCompletedAt
         } else if let latestInterruptedAt,
                   latestInterruptedAt >= (latestRunningAt ?? .distantPast) {
@@ -133,7 +155,7 @@ public struct RolloutTailParser: Sendable {
             status: status,
             statusChangedAt: statusChangedAt,
             latestEventAt: latestEvent,
-            completionEventAt: latestCompletionEventAt,
+            completionEventAt: latestTerminal?.status == .justCompleted ? latestTerminal?.date : nil,
             interruptionEventAt: latestInterruptedAt,
             latestTaskStartedAt: latestTaskStartedAt,
             tokenUsage: tokenSnapshot,

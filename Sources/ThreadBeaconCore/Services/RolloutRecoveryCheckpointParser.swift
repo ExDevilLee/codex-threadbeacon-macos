@@ -48,7 +48,7 @@ public struct RolloutRecoveryCheckpointParser: Sendable {
                 continue
             }
 
-            switch event.payload.type {
+            switch canonicalRolloutEvent(event.payload.type) {
             case "user_message":
                 guard let message = event.payload.message,
                       Self.normalize(message) == expectedUserMessage else {

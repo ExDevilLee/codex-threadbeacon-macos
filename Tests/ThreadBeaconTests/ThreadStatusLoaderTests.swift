@@ -2,6 +2,30 @@ import ThreadBeaconCore
 import Foundation
 
 let threadStatusLoaderTests = [
+    TestCase(name: "terminal rollout failure clears stale approvals and retries without auto recovery") {
+        let observation = RolloutTailParser().parse(lines: [
+            #"{"timestamp":"2026-12-23T00:00:00Z","type":"event_msg","payload":{"type":"task_started"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:05Z","type":"event_msg","payload":{"type":"task_complete","error":{"message":"fixture"}}}"#
+        ])
+        let now = ISO8601DateFormatter().date(from: "2026-12-23T00:00:06Z")!
+        let retry = ServiceIncident(episodeID: "fixture", phase: .retrying, httpStatusCode: 503,
+                                    retryAttempt: 1, retryLimit: 3, occurredAt: now.addingTimeInterval(-4))
+        let approval = DesktopApproval(threadID: "parent", requestID: "fixture", kind: "command",
+                                       requestedAt: now.addingTimeInterval(-3))
+        let loader = ThreadStatusLoader(
+            loadRecords: { _ in [ThreadRecord(id: "parent", title: "Fixture", rolloutPath: "/tmp/p", updatedAt: now)] },
+            loadIncidents: { _ in ["parent": retry] },
+            loadApprovals: { _ in ["parent": approval] },
+            observe: { _ in observation },
+            now: { now }
+        )
+        let rows = try await loader.load(limit: 1)
+        try expect(rows.first?.status == .error, "failure must clear older retry and approval")
+        try expect(rows.first?.serviceIncident == nil, "a rollout error cannot authorize a recovery")
+        try expect(rows.first?.completionEventAt == nil, "do not reset recovery on failure")
+        var tracker = SoundNotificationTracker()
+        try expect(tracker.observe(rows, policy: .notify).isEmpty, "no false done sound")
+    },
     TestCase(name: "loader merges fallbacks and sorts status snapshots") {
         let now = Date(timeIntervalSince1970: 1_000)
         let records = [

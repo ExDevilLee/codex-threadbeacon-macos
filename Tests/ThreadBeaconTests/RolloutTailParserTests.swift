@@ -2,6 +2,60 @@ import ThreadBeaconCore
 import Foundation
 
 let rolloutTailParserTests = [
+    TestCase(name: "terminal error beats final answer and previous completion without retaining details") {
+        let result = RolloutTailParser().parse(lines: [
+            #"{"timestamp":"2026-12-23T00:00:00Z","type":"event_msg","payload":{"type":"task_complete"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:01Z","type":"event_msg","payload":{"type":"task_started"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:02.123Z","type":"response_item","payload":{"type":"message","role":"assistant","phase":"final_answer"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:02.123Z","type":"event_msg","payload":{"type":"task_complete","error":{"message":"fixture detail","codex_error_info":null}}}"#,
+            #"{"timestamp":"2026-12-23T00:00:03Z","type":"event_msg","payload":{"type":"mcp_tool_call_progress"}}"#
+        ])
+        try expect(result.status == .error, "a failed turn is not a success")
+        try expect(result.completionEventAt == nil, "no done event may escape")
+        try expect(!String(describing: result).contains("fixture detail"), "never retain error text")
+    },
+    TestCase(name: "invalid terminal errors and stream progress do not complete a running turn") {
+        let result = RolloutTailParser().parse(lines: [
+            #"{"timestamp":"2026-12-23T00:00:00Z","type":"event_msg","payload":{"type":"task_started"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:01Z","type":"event_msg","payload":{"type":"task_complete","error":false}}"#,
+            #"{"timestamp":"2026-12-23T00:00:02Z","type":"event_msg","payload":{"type":"task_complete","error":{}}}"#,
+            #"{"timestamp":"2026-12-23T00:00:03Z","type":"event_msg","payload":{"type":"stream_error","message":"retry"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:04Z","type":"event_msg","payload":{"type":"mcp_tool_call_progress","progress":1}}"#,
+            #"{"timestamp":"2026-12-23T00:00:05Z","type":"event_msg","payload":"#
+        ])
+        try expect(result.status == .running && result.completionEventAt == nil, "only a valid terminal event ends the turn")
+        try expect(result.latestEventAt == ISO8601DateFormatter().date(from: "2026-12-23T00:00:04Z"), "progress advances freshness")
+    },
+    TestCase(name: "turn aliases restart after failure and preserve cache deltas and null success") {
+        let parser = RolloutTailParser()
+        let failed = [#"{"timestamp":"2026-12-23T00:00:00Z","type":"event_msg","payload":{"type":"turn_complete","error":{"message":"fixture"}}}"#]
+        try expect(parser.parse(lines: failed).status == .error, "the alias must respect errors")
+        let restarted = failed + [
+            tokenEvent(timestamp: "2026-12-23T00:00:01Z", input: 80, cached: 40, output: 20, reasoning: 5, total: 100),
+            #"{"timestamp":"2026-12-23T00:00:02Z","type":"event_msg","payload":{"type":"turn_started"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:03Z","type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":100,"cached_input_tokens":52,"cache_write_input_tokens":4,"output_tokens":30,"reasoning_output_tokens":7,"total_tokens":130}}}}"#
+        ]
+        let active = parser.parse(lines: restarted)
+        try expect(active.status == .running && active.latestTaskStartedAt != nil, "new start clears failure")
+        try expect(active.tokenUsage?.currentTurn?.cachedInputTokens == 12, "do not count writes as hits")
+        let done = parser.parse(lines: restarted + [
+            #"{"timestamp":"2026-12-23T00:00:04Z","type":"event_msg","payload":{"type":"turn_complete","error":null}}"#
+        ])
+        try expect(done.status == .justCompleted && done.completionEventAt != nil, "explicit null means success")
+    },
+    TestCase(name: "recovery checkpoint needs both new events with fractional timestamps") {
+        let parser = RolloutRecoveryCheckpointParser(expectedUserMessage: "fixture")
+        let baseline = parser.parse(lines: [
+            #"{"timestamp":"2026-12-23T00:00:00.100Z","type":"event_msg","payload":{"type":"task_started"}}"#,
+            #"{"timestamp":"2026-12-23T00:00:00.101Z","type":"event_msg","payload":{"type":"user_message","message":"fixture"}}"#
+        ])
+        let start = #"{"timestamp":"2026-12-23T00:00:00.200Z","type":"event_msg","payload":{"type":"turn_started"}}"#
+        let message = #"{"timestamp":"2026-12-23T00:00:00.201Z","type":"event_msg","payload":{"type":"user_message","message":"fixture"}}"#
+        try expect(baseline.latestTaskStartedAt != nil, "recognize real task_started timestamps")
+        try expect(!parser.parse(lines: [start]).confirmsNewTurn(after: baseline), "start alone is insufficient")
+        try expect(!parser.parse(lines: [message]).confirmsNewTurn(after: baseline), "message alone is insufficient")
+        try expect(parser.parse(lines: [start, message]).confirmsNewTurn(after: baseline), "both markers advanced")
+    },
     TestCase(name: "rollout observation does not retain reasoning summary") {
         let lines = [
             #"{"timestamp":"2026-07-16T01:02:00Z","type":"response_item","payload":{"type":"reasoning","summary":[{"type":"summary_text","text":"Private reasoning summary"}]}}"#
