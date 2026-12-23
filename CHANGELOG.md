@@ -7,13 +7,23 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
 
 ## [Unreleased]
 
-## [0.1.16] - 2026-12-23
+## [0.1.17] - 2026-12-23
 
 ### Fixed
 
 - 修复 Codex 在 `task_complete` 中返回结构化错误时，任务被误标为“刚完成”并可能触发完成提示的问题。
   失败状态不会沿用上一轮的完成记录，也不会仅凭该错误发送恢复提示。
 - 兼容 Codex 的 `turn_started` 和 `turn_complete` 事件别名，保留每轮 Token 增量和恢复确认的双重校验。
+- 修复 macOS 15 上恢复确认漏读毫秒时间戳的问题，仍需同时检测到匹配的消息和新的任务开始事件。
+
+### 安装说明
+
+本预览包采用 ad-hoc 签名，未使用 Developer ID 签名，未经 Apple 公证。首次打开可能受到
+Gatekeeper 限制，请先核对下载来源和 SHA-256。当前版本不保证登录时启动可用。
+
+## [0.1.16] - 2026-12-23
+
+macOS 15 的恢复确认回归测试未通过，未发布安装包。修复已纳入 0.1.17。
 
 ## [0.1.15] - 2026-08-10
 
@@ -273,7 +283,8 @@ ThreadBeacon 的重要用户可见变更记录在此文件中。
   macOS Gatekeeper 可能要求用户在首次打开时确认来源。
 - 登录时启动已经实现，但在当前发布签名条件下不承诺可用。
 
-[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.16...HEAD
+[Unreleased]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.17...HEAD
+[0.1.17]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.15...v0.1.17
 [0.1.16]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.15...v0.1.16
 [0.1.15]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.14...v0.1.15
 [0.1.13]: https://github.com/ExDevilLee/codex-threadbeacon-macos/compare/v0.1.12...v0.1.13
